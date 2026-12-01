@@ -8,24 +8,25 @@ Rectangle {
     property bool primary: false
     signal activated
 
-    implicitWidth: labelText.implicitWidth + 22
-    implicitHeight: 30
-    radius: 10
-    color: primary ? Theme.accent : (hover.hovered ? Theme.fillElevated : Theme.fillSubtle)
-    border.width: primary ? 0 : 1
-    border.color: Theme.separator
+    implicitWidth: Math.max(Design.minimumTouchTarget, labelText.implicitWidth + Design.space24)
+    implicitHeight: Design.minimumTouchTarget
+    activeFocusOnTab: enabled
+    radius: Design.radiusControl
+    color: primary ? Theme.accent : (hover.hovered ? Theme.fillElevated : "transparent")
+    border.width: activeFocus ? 1 : 0
+    border.color: Theme.focusRing
     scale: tap.pressed ? 0.97 : 1
     opacity: enabled ? 1 : 0.45
 
     Behavior on color {
         ColorAnimation {
-            duration: 110
+            duration: Design.motionStateDuration
         }
     }
     Behavior on scale {
         NumberAnimation {
-            duration: 80
-            easing.type: Easing.OutCubic
+            duration: Design.motionPressDuration
+            easing.type: Design.motionStandardEasing
         }
     }
 
@@ -35,7 +36,7 @@ Rectangle {
         text: root.label
         color: primary ? Theme.textPrimary : (hover.hovered ? Theme.textPrimary : Theme.textSecondary)
         font.family: Design.fontText
-        font.pixelSize: 10
+        font.pixelSize: Design.typeLabel
         font.weight: Font.Medium
     }
 
@@ -48,4 +49,14 @@ Rectangle {
         acceptedButtons: Qt.LeftButton
         onTapped: root.activated()
     }
+
+    Keys.onPressed: event => {
+        if (root.enabled && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space)) {
+            root.activated();
+            event.accepted = true;
+        }
+    }
+
+    Accessible.role: Accessible.Button
+    Accessible.name: label
 }

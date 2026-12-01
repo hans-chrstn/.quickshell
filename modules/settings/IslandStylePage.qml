@@ -48,7 +48,7 @@ SettingPage {
             SettingSlider {
                 Layout.fillWidth: true
                 title: "Expanded width"
-                description: "Media, alerts, and apps"
+                description: "Player, notifications, and apps"
                 from: 85
                 to: 115
                 stepSize: 1
@@ -71,7 +71,7 @@ SettingPage {
 
             SettingToggle {
                 Layout.fillWidth: true
-                title: "Compositor blur"
+                title: "Background blur"
                 description: "Island and rail"
                 checked: SettingsService.enableBlur
                 onToggled: newValue => SettingsService.setSetting("enableBlur", newValue)

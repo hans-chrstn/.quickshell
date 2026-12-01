@@ -30,7 +30,7 @@ InteractionFrame {
         y: -2
         width: label.implicitWidth + 10
         height: label.implicitHeight + 5
-        radius: height / 2
+        radius: Design.space4
         color: root.labelBackground
         border.width: 1
         border.color: Theme.separatorStrong
@@ -42,7 +42,7 @@ InteractionFrame {
             text: root.labelText
             color: root.labelColor
             font.family: Design.fontText
-            font.pixelSize: 8
+            font.pixelSize: Design.typeLabel
             elide: Text.ElideRight
             maximumLineCount: 1
         }

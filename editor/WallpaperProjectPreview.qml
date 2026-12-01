@@ -189,7 +189,7 @@ Rectangle {
 
         Text {
             width: parent.width
-            text: root.projectPlan?.ready === false ? "Media is still being inspected." : root.projectPlan?.durationMs > 0 ? "Move the playhead over a media clip." : "Add media to begin previewing."
+            text: root.projectPlan?.ready === false ? "Inspecting media" : root.projectPlan?.durationMs > 0 ? "Move the playhead over a clip" : "Import media to preview"
             color: Theme.textSecondary
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap

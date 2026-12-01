@@ -73,7 +73,7 @@ HighlightableSurface {
 
         ToggleSwitch {
             checked: root.checked
-            activeColor: root.dangerous ? Theme.statusDanger : Theme.accent
+            activeColor: root.dangerous ? Theme.danger : Theme.accent
             accessibleName: root.title
             onToggled: value => root.toggled(value)
         }

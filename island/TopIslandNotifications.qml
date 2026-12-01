@@ -2,11 +2,13 @@ import QtQuick
 import qs.components
 import qs.core
 import qs.services.notifications
+import qs.services.island
 
 Item {
     id: root
 
     property bool expanded: false
+    property string screenName: ""
     property var groups: NotificationService.historyGroups
     property bool dndActive: NotificationService.doNotDisturb
     property string expandedGroupKey: ""
@@ -20,6 +22,25 @@ Item {
 
     function toggleNotice(id) {
         expandedNoticeId = expandedNoticeId === id ? "" : id;
+    }
+
+    function clearGroup(key) {
+        if (NotificationService.clearHistoryGroup(key) && expandedGroupKey === key) {
+            expandedGroupKey = "";
+            expandedNoticeId = "";
+        }
+    }
+
+    Connections {
+        target: TopIslandCommandService
+        function onNotificationGroupRequested(screenName, key) {
+            if (screenName === root.screenName)
+                root.toggleGroup(key);
+        }
+        function onNotificationNoticeRequested(screenName, id) {
+            if (screenName === root.screenName)
+                root.toggleNotice(id);
+        }
     }
 
     Item {
@@ -98,6 +119,7 @@ Item {
             onGroupRequested: key => root.toggleGroup(key)
             onNoticeRequested: id => root.toggleNotice(id)
             onRemoveRequested: id => NotificationService.removeHistory(id)
+            onClearGroupRequested: key => root.clearGroup(key)
         }
     }
 

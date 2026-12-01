@@ -28,8 +28,8 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: 36
-        radius: 10
-        color: root.highlighted && root.actionEnabled ? (root.destructive ? Theme.tintStrong(Theme.statusDanger) : Theme.interactionSelected) : "transparent"
+        radius: Design.radiusControl
+        color: root.highlighted && root.actionEnabled ? (root.destructive ? Theme.tintStrong(Theme.danger) : Theme.interactionSelected) : "transparent"
 
         Behavior on color {
             ColorAnimation {
@@ -45,7 +45,7 @@ Item {
             anchors.leftMargin: 10
             anchors.rightMargin: shortcutText.visible ? 8 : 10
             text: String(root.action?.label || "")
-            color: root.destructive ? Theme.statusDanger : Theme.textPrimary
+            color: root.destructive ? Theme.danger : Theme.textPrimary
             elide: Text.ElideRight
             font.family: Design.fontText
             font.pixelSize: Design.typeLabel
@@ -62,7 +62,7 @@ Item {
             text: String(root.action?.shortcut || "")
             color: Theme.textTertiary
             font.family: Design.fontText
-            font.pixelSize: 9
+            font.pixelSize: Design.typeLabel
         }
     }
 

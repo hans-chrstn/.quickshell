@@ -5,9 +5,12 @@ import Quickshell
 import qs.services
 import qs.services.audio
 import qs.services.bluetooth
+import qs.services.capture
 import qs.services.network
 import qs.services.settings
+import qs.services.session
 import qs.services.shell
+import qs.services.wallpaper.projects
 
 Singleton {
     id: root
@@ -55,10 +58,19 @@ Singleton {
             deactivate: () => SettingsService.close()
         },
         {
+            id: "capture",
+            glyph: "camera",
+            name: "Capture",
+            enabled: true,
+            pageSource: Qt.resolvedUrl("../../controlcenter/ControlCenterCapturePage.qml"),
+            restorationSource: "CaptureService and output capture tools",
+            activate: screenName => CaptureService.selectScreen(screenName)
+        },
+        {
             id: "lock",
             glyph: "lock",
             name: "Lock",
-            enabled: false
+            enabled: true
         }
     ]
     readonly property var activeItem: items.find(item => item.id === currentItem) || null
@@ -68,12 +80,20 @@ Singleton {
         const screenName = ScreenService.resolve(preferredScreenName || "");
         if (!item || !screenName)
             return false;
+        if (item.id === "lock") {
+            const locked = LockController.lock();
+            if (locked)
+                close();
+            return locked;
+        }
         const previous = activeItem;
         switchingItem = true;
         if (item.activate && item.activate(screenName) === false) {
             switchingItem = false;
             return false;
         }
+        if (item.id !== "settings" && WallpaperEditorService.opened)
+            WallpaperEditorService.close();
         if (previous && previous.id !== item.id && previous.deactivate)
             previous.deactivate();
         currentItem = item.id;
@@ -89,6 +109,8 @@ Singleton {
         if (!opened || closing)
             return false;
         switchingItem = true;
+        if (WallpaperEditorService.opened)
+            WallpaperEditorService.close();
         if (activeItem?.deactivate)
             activeItem.deactivate();
         opened = false;
@@ -126,6 +148,14 @@ Singleton {
             targetScreenName: targetScreenName,
             availableItems: items.filter(item => item.enabled).map(item => item.id)
         };
+    }
+
+    Connections {
+        target: WallpaperEditorService
+        function onOpenedChanged() {
+            if (WallpaperEditorService.opened && (!root.opened || root.currentItem !== "settings" || root.targetScreenName !== WallpaperEditorService.targetScreenName))
+                root.openItem("settings", WallpaperEditorService.targetScreenName);
+        }
     }
 
     Connections {

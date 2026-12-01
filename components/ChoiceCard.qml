@@ -10,10 +10,10 @@ HighlightableSurface {
     property string badgeText: ""
     signal activated
 
-    implicitHeight: description.length > 0 ? 48 : 38
+    implicitHeight: description.length > 0 ? 56 : 44
     interactive: true
-    baseColor: Theme.fillSubtle
-    cornerRadius: 11
+    baseColor: "transparent"
+    cornerRadius: Design.radiusControl
     accessibleName: title
     onSurfaceActivated: root.activated()
 
@@ -37,7 +37,7 @@ HighlightableSurface {
                 text: root.title
                 color: Theme.textPrimary
                 font.family: Design.fontText
-                font.pixelSize: 10
+                font.pixelSize: Design.typeBody
                 font.weight: Font.Medium
                 elide: Text.ElideRight
             }
@@ -48,14 +48,9 @@ HighlightableSurface {
                 text: root.description
                 color: Theme.textSecondary
                 font.family: Design.fontText
-                font.pixelSize: 8
+                font.pixelSize: Design.typeLabel
                 elide: Text.ElideRight
             }
-        }
-
-        IslandGlyph {
-            name: "chevronRight"
-            glyphColor: Theme.textSecondary
         }
     }
 }

@@ -7,6 +7,7 @@ import qs.services.bluetooth
 import qs.services.cache
 import qs.services.config
 import qs.services.controlcenter
+import qs.services.capture
 import qs.services.network
 import qs.services.display
 import qs.services.hardware
@@ -61,6 +62,36 @@ IpcHandler {
     function sessionLockStatus(): string {
         return JsonFormat.stringify(SessionLockService.snapshot());
     }
+    function lockStatus(): string {
+        return JsonFormat.stringify(LockController.snapshot());
+    }
+    function lockPreview(screenName: string): bool {
+        return LockController.preview(screenName);
+    }
+    function lockPreviewClose(): void {
+        LockController.closePreview();
+    }
+    function lockPreviewPassword(show: bool): bool {
+        return LockController.showPreviewPassword(show);
+    }
+    function lockPreviewNotifications(show: bool): bool {
+        return LockController.showPreviewNotifications(show);
+    }
+    function lockPreviewNotificationIndex(index: int): bool {
+        return LockController.showPreviewNotificationIndex(index);
+    }
+    function lockPreviewFailure(show: bool): bool {
+        return LockController.showPreviewFailure(show);
+    }
+    function lockPreviewChecking(show: bool): bool {
+        return LockController.showPreviewChecking(show);
+    }
+    function lockPreviewRecoveryConfirm(show: bool): bool {
+        return LockController.showPreviewRecoveryConfirm(show);
+    }
+    function lockNow(): bool {
+        return LockController.lock();
+    }
     function sessionSetTestState(locked: bool, preparingForSleep: bool): bool {
         return SessionLockService.setTestState(locked, preparingForSleep);
     }
@@ -69,6 +100,19 @@ IpcHandler {
     }
     function powerStatus(): string {
         return JsonFormat.stringify(PowerStateService.snapshot());
+    }
+    function processAnalyticsStatus(): string {
+        return JsonFormat.stringify(ProcessAnalyticsService.snapshot());
+    }
+    function processAnalyticsSelect(pid: int): bool {
+        return ProcessAnalyticsService.selectProcess(pid);
+    }
+    function processAnalyticsSort(mode: string): bool {
+        return ProcessAnalyticsService.setSortMode(mode);
+    }
+    function processAnalyticsSearch(query: string): string {
+        ProcessAnalyticsService.query = query;
+        return JsonFormat.stringify(ProcessAnalyticsService.visibleRows);
     }
     function powerTestSet(available: bool, onBattery: bool, percentage: real): bool {
         return PowerStateService.setSyntheticState(available, onBattery, percentage);
@@ -172,6 +216,15 @@ IpcHandler {
     }
     function notificationHistoryRemove(id: string): bool {
         return NotificationService.removeHistory(id);
+    }
+    function notificationHistoryRemoveGroup(key: string): bool {
+        return NotificationService.clearHistoryGroup(key);
+    }
+    function notificationGroupToggle(screenName: string, key: string): bool {
+        return TopIslandCommandService.toggleNotificationGroup(screenName, key);
+    }
+    function notificationNoticeToggle(screenName: string, id: string): bool {
+        return TopIslandCommandService.toggleNotificationNotice(screenName, id);
     }
     function notificationTestPush(severity: string, title: string, message: string, screen: string): bool {
         if (Quickshell.env("QS_TEST_MODE") !== "1")
@@ -282,6 +335,53 @@ IpcHandler {
     }
     function controlCenterClose(): bool {
         return ControlCenterService.close();
+    }
+    function captureStatus(): string {
+        return JsonFormat.stringify(CaptureService.snapshot());
+    }
+    function captureOpen(screenName: string): bool {
+        return ControlCenterService.openItem("capture", screenName);
+    }
+    function captureSetRegion(x: int, y: int, width: int, height: int): bool {
+        return CaptureService.setRegion(x, y, width, height);
+    }
+    function captureSetMode(mode: string): bool {
+        if (CaptureService.busy || mode !== "screenshot" && mode !== "record")
+            return false;
+        CaptureService.mode = mode;
+        return true;
+    }
+    function captureUseFullDisplay(): bool {
+        if (CaptureService.busy)
+            return false;
+        CaptureService.regionEnabled = false;
+        return true;
+    }
+    function captureStart(): bool {
+        return CaptureService.capture();
+    }
+    function capturePickRegion(): bool {
+        return CaptureService.beginPick();
+    }
+    function captureCancelPick(): bool {
+        return CaptureService.cancelPick();
+    }
+    function capturePickFinish(x: int, y: int, width: int, height: int): bool {
+        return CaptureService.finishPick(x, y, width, height);
+    }
+    function capturePickAction(action: string): bool {
+        if (action === "adjust")
+            return CaptureService.adjustPick();
+        return CaptureService.commitPick(action);
+    }
+    function capturePickSaveTo(directory: string): bool {
+        return CaptureService.commitPickTo(directory);
+    }
+    function captureStop(): bool {
+        return CaptureService.stop();
+    }
+    function captureCancel(): bool {
+        return CaptureService.cancel();
     }
     function networkStatus(): string {
         return JsonFormat.stringify(NetworkService.snapshot());

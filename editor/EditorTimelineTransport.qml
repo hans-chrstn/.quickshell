@@ -35,14 +35,14 @@ Item {
             text: "Timeline"
             color: Theme.textPrimary
             font.family: Design.fontText
-            font.pixelSize: 12
+            font.pixelSize: Design.typeBody
             font.weight: Font.DemiBold
         }
 
         GlyphButton {
             objectName: "timelinePlayPauseButton"
-            implicitWidth: 25
-            implicitHeight: 25
+            implicitWidth: Design.minimumTouchTarget
+            implicitHeight: Design.minimumTouchTarget
             glyph: root.previewPlaying ? "pause" : "play"
             accessibleName: root.previewPlaying ? "Pause preview" : "Play preview"
             toolTip: accessibleName
@@ -56,8 +56,8 @@ Item {
 
         GlyphButton {
             objectName: "timelineLoopButton"
-            implicitWidth: 25
-            implicitHeight: 25
+            implicitWidth: Design.minimumTouchTarget
+            implicitHeight: Design.minimumTouchTarget
             glyph: "repeat"
             accessibleName: root.previewLooping ? "Disable preview loop" : "Enable preview loop"
             toolTip: accessibleName
@@ -71,8 +71,8 @@ Item {
 
         GlyphButton {
             objectName: "timelineUndoButton"
-            implicitWidth: 25
-            implicitHeight: 25
+            implicitWidth: Design.minimumTouchTarget
+            implicitHeight: Design.minimumTouchTarget
             glyph: "undo"
             accessibleName: "Undo timeline edit"
             toolTip: accessibleName
@@ -85,8 +85,8 @@ Item {
 
         GlyphButton {
             objectName: "timelineRedoButton"
-            implicitWidth: 25
-            implicitHeight: 25
+            implicitWidth: Design.minimumTouchTarget
+            implicitHeight: Design.minimumTouchTarget
             glyph: "redo"
             accessibleName: "Redo timeline edit"
             toolTip: accessibleName
@@ -101,8 +101,8 @@ Item {
             id: addTrackButton
 
             objectName: "timelineAddTrackButton"
-            implicitWidth: 25
-            implicitHeight: 25
+            implicitWidth: Design.minimumTouchTarget
+            implicitHeight: Design.minimumTouchTarget
             glyph: "plus"
             accessibleName: "Add timeline track"
             toolTip: "Add track"
@@ -113,27 +113,18 @@ Item {
         }
 
         Text {
-            text: root.projectDurationMs > 0 ? Ruler.label(root.playheadMs, 1000) + " / " + Ruler.label(root.projectDurationMs, 1000) : "Draft span · 0:10"
+            text: root.projectDurationMs > 0 ? Ruler.label(root.playheadMs, 1000) + " / " + Ruler.label(root.projectDurationMs, 1000) : "Draft 0:10"
             color: Theme.textSecondary
             font.family: Design.fontMono
-            font.pixelSize: 9
+            font.pixelSize: Design.typeLabel
         }
 
-        Rectangle {
-            implicitWidth: zoomLabel.implicitWidth + 14
-            implicitHeight: 22
-            radius: 8
-            color: Theme.fillSubtle
-
-            Text {
-                id: zoomLabel
-
-                anchors.centerIn: parent
-                text: Math.round(root.pixelsPerSecond) + " px/s"
-                color: Theme.textSecondary
-                font.family: Design.fontMono
-                font.pixelSize: 9
-            }
+        Text {
+            Layout.leftMargin: Design.space8
+            text: Math.round(root.pixelsPerSecond) + " px/s"
+            color: Theme.textSecondary
+            font.family: Design.fontMono
+            font.pixelSize: Design.typeLabel
         }
     }
 }

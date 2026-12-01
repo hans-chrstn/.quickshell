@@ -32,7 +32,7 @@ ScrollBar {
 
     Timer {
         id: idleTimer
-        interval: 1200
+        interval: Design.scrollBarIdleDelay
         onTriggered: if (!root.hovered && !root.pressed)
             fadeOut.restart()
     }
@@ -53,8 +53,8 @@ ScrollBar {
         target: root
         property: "displayOpacity"
         to: 0.72
-        duration: 120
-        easing.type: Easing.OutCubic
+        duration: Design.motionStateDuration
+        easing.type: Design.motionStandardEasing
     }
 
     NumberAnimation {
@@ -62,7 +62,7 @@ ScrollBar {
         target: root
         property: "displayOpacity"
         to: 0
-        duration: 450
-        easing.type: Easing.InOutCubic
+        duration: Design.scrollBarFadeOutDuration
+        easing.type: Design.motionSpatialEasing
     }
 }

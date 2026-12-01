@@ -17,6 +17,8 @@ function sanitize(entry, nowMs) {
         title: title,
         message: String(entry.message || "").slice(0, 360),
         source: String(entry.source || "").slice(0, 64),
+        icon: String(entry.icon || "").slice(0, 256),
+        dedupeKey: String(entry.dedupeKey || "").slice(0, 128),
         severity: ["info", "success", "warning", "error"].includes(entry.severity) ? entry.severity : "info",
         screenName: String(entry.screenName || "").slice(0, 128),
         occurrenceCount: Math.max(1, Math.min(999, Number(entry.occurrenceCount) || 1)),
@@ -47,11 +49,19 @@ function remove(history, id) {
     return (Array.isArray(history) ? history : []).filter(item => item.id !== id);
 }
 
+function groupKey(item) {
+    return (item.source ? "source:" + item.source : "title:" + item.title).toLocaleLowerCase();
+}
+
+function removeGroup(history, key) {
+    return (Array.isArray(history) ? history : []).filter(item => groupKey(item) !== key);
+}
+
 function groups(history) {
     const result = [];
     const byKey = new Map();
     for (const item of Array.isArray(history) ? history : []) {
-        const key = (item.source ? "source:" + item.source : "title:" + item.title).toLocaleLowerCase();
+        const key = groupKey(item);
         let group = byKey.get(key);
         if (!group) {
             group = {
@@ -77,6 +87,7 @@ function lockSafe(history) {
                 id: item.id,
                 title: item.title,
                 source: item.source,
+                icon: item.icon,
                 severity: item.severity,
                 occurrenceCount: item.occurrenceCount,
                 latestAtMs: item.latestAtMs

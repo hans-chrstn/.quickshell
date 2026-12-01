@@ -50,9 +50,9 @@ Item {
         anchors.centerIn: parent
         visible: root.rows.length === 0
         text: AudioEffectsPresentationModel.emptyMessage(root.effects, root.pipeline)
-        color: Theme.textTertiary
+        color: Theme.textSecondary
         font.family: Design.fontText
-        font.pixelSize: 11
+        font.pixelSize: Design.typeBody
     }
 
     ListView {

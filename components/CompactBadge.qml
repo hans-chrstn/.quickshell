@@ -1,23 +1,19 @@
 import QtQuick
 import qs.core
 
-Rectangle {
+Item {
     id: root
 
     required property string text
-    property color accentColor: Theme.accent
-
-    implicitWidth: 26
-    implicitHeight: 26
-    radius: 8
-    color: Theme.tint(accentColor)
+    implicitWidth: 28
+    implicitHeight: 28
 
     Text {
         anchors.centerIn: parent
         text: root.text
-        color: root.accentColor
-        font.family: Design.fontDisplay
-        font.pixelSize: 9
-        font.weight: Font.Bold
+        color: Theme.textSecondary
+        font.family: Design.fontMono
+        font.pixelSize: Design.typeLabel
+        font.weight: Font.Medium
     }
 }

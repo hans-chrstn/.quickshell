@@ -3,31 +3,26 @@ import QtQuick.Layouts
 import qs.components.analytics
 import qs.core
 
-Rectangle {
+Item {
     id: root
 
     required property string screenName
     required property var record
     required property string stateLabel
-    required property color stateColor
 
     readonly property var optimization: record.optimization ?? ({})
     readonly property bool showComparison: optimization.available
 
-    implicitHeight: showComparison ? 166 : 112
-    radius: Design.radiusGrouped
-    color: Theme.fillSubtle
-    border.width: 1
-    border.color: Theme.separator
+    implicitHeight: showComparison ? 184 : 128
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 9
-        spacing: 3
+        anchors.margins: Design.space8
+        spacing: Design.space8
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 7
+            spacing: Design.space8
 
             Text {
                 Layout.fillWidth: true
@@ -42,7 +37,7 @@ Rectangle {
                 text: root.stateLabel
                 color: Theme.textSecondary
                 font.family: Design.fontText
-                font.pixelSize: Design.typeLabel
+                font.pixelSize: Design.typeData
                 font.weight: Font.DemiBold
             }
         }
@@ -52,7 +47,7 @@ Rectangle {
             text: root.mediaSummary()
             color: Theme.textSecondary
             font.family: Design.fontMono
-            font.pixelSize: Design.typeLabel
+            font.pixelSize: Design.typeData
             elide: Text.ElideRight
         }
 
@@ -61,7 +56,7 @@ Rectangle {
             text: root.record.path || "No wallpaper assigned"
             color: Theme.textSecondary
             font.family: Design.fontText
-            font.pixelSize: Design.typeLabel
+            font.pixelSize: Design.typeData
             elide: Text.ElideMiddle
         }
 
@@ -70,7 +65,7 @@ Rectangle {
             text: root.runtimeSummary()
             color: Theme.textSecondary
             font.family: Design.fontText
-            font.pixelSize: Design.typeLabel
+            font.pixelSize: Design.typeData
             elide: Text.ElideRight
         }
 
@@ -86,16 +81,24 @@ Rectangle {
             text: root.optimization.mappingKnown ? "Optimized metadata is unavailable" : "Original mapping unavailable after restart"
             color: Theme.textSecondary
             font.family: Design.fontText
-            font.pixelSize: Design.typeLabel
+            font.pixelSize: Design.typeData
             elide: Text.ElideRight
         }
+    }
+
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 1
+        color: Theme.separatorQuiet
     }
 
     function mediaSummary() {
         const media = record.media ?? ({});
         const geometry = media.width > 0 && media.height > 0 ? media.width + "×" + media.height : "size unknown";
-        const fps = media.frameRate > 0 ? " · " + Number(media.frameRate).toFixed(0) + " fps" : "";
-        const codec = media.codec ? " · " + String(media.codec).toUpperCase() : "";
+        const fps = media.frameRate > 0 ? " / " + Number(media.frameRate).toFixed(0) + " fps" : "";
+        const codec = media.codec ? " / " + String(media.codec).toUpperCase() : "";
         return geometry + fps + codec;
     }
 
@@ -103,10 +106,10 @@ Rectangle {
         if (record.error)
             return record.error;
         if (record.kind === "static")
-            return "Direct image · monitor " + (record.monitorPowered ? "powered" : "off");
+            return record.monitorPowered ? "Image displayed" : "Monitor off";
         let decoder = record.decoderEvicted ? "Decoder evicted" : record.decoderLoaded ? "Decoder loaded" : "Decoder idle";
-        const reason = record.suspendedReason ? " · " + record.suspendedReason : "";
-        return decoder + reason + " · active " + formatDuration(record.activeDurationMs);
+        const reason = record.suspendedReason ? " / " + record.suspendedReason : "";
+        return decoder + reason + "    Active " + formatDuration(record.activeDurationMs);
     }
 
     function formatDuration(milliseconds) {

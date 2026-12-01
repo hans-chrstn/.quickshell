@@ -23,7 +23,7 @@ FocusScope {
     property bool accentSelectedOutline: false
     property real cornerRadius: Design.radiusControl
     property real controlInset: 0
-    property real pressedScale: 0.985
+    property real pressedScale: 0.97
     readonly property bool hovered: hoverHandler.hovered
     readonly property bool pressed: primaryTap.pressed
     readonly property bool highlighted: selected || externalFocus || hovered || activeFocus

@@ -27,7 +27,7 @@ ColumnLayout {
             text: "Choose action"
             color: Theme.textPrimary
             font.family: Design.fontText
-            font.pixelSize: 10
+            font.pixelSize: Design.typeBody
             font.weight: Font.DemiBold
         }
     }

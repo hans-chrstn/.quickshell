@@ -5,7 +5,7 @@ import qs.core
 ToolTip {
     id: root
 
-    delay: 480
+    delay: Design.tooltipInitialDelay
     timeout: 3200
     padding: 0
     leftPadding: 0
@@ -19,12 +19,12 @@ ToolTip {
         text: root.text
         color: Theme.textPrimary
         font.family: Design.fontText
-        font.pixelSize: Design.typeCaption
+        font.pixelSize: Design.typeLabel
         font.weight: Font.Medium
     }
 
     background: Rectangle {
-        radius: 9
+        radius: Design.radiusControl
         color: Theme.surfaceRaised
         border.width: 1
         border.color: Theme.separatorStrong

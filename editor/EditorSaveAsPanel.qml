@@ -31,7 +31,7 @@ Rectangle {
                     text: WallpaperEditorService.saveAsChoosingParent ? "Choose Parent Folder" : "Save Project As"
                     color: Theme.textPrimary
                     font.family: Design.fontDisplay
-                    font.pixelSize: 15
+                    font.pixelSize: Design.typeTitle
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
@@ -40,7 +40,7 @@ Rectangle {
                     text: WallpaperEditorService.saveAsChoosingParent ? "The project folder will be created inside this location." : "Choose a parent and a separate folder name."
                     color: Theme.textSecondary
                     font.family: Design.fontText
-                    font.pixelSize: 10
+                    font.pixelSize: Design.typeLabel
                     elide: Text.ElideRight
                 }
             }
@@ -74,7 +74,7 @@ Rectangle {
                 text: "Parent folder"
                 color: Theme.textSecondary
                 font.family: Design.fontText
-                font.pixelSize: 10
+                font.pixelSize: Design.typeLabel
                 font.weight: Font.Medium
             }
 
@@ -85,7 +85,7 @@ Rectangle {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 36
-                    radius: 11
+                    radius: Design.radiusControl
                     color: Theme.fillElevated
                     border.width: 1
                     border.color: Theme.separator
@@ -98,7 +98,7 @@ Rectangle {
                         text: WallpaperEditorService.saveParentPath
                         color: Theme.textPrimary
                         font.family: Design.fontMono
-                        font.pixelSize: 10
+                        font.pixelSize: Design.typeLabel
                         elide: Text.ElideMiddle
                     }
                 }
@@ -125,8 +125,8 @@ Rectangle {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 64
-                radius: 13
-                color: Theme.tintSubtle(Theme.accent)
+                radius: Design.radiusControl
+                color: Theme.fillSubtle
                 border.width: 1
                 border.color: WallpaperEditorService.savePreview.accepted ? Theme.tintBorder(Theme.accent) : Theme.separator
 
@@ -140,14 +140,14 @@ Rectangle {
                         text: "Final project location"
                         color: Theme.textSecondary
                         font.family: Design.fontText
-                        font.pixelSize: 9
+                        font.pixelSize: Design.typeLabel
                     }
                     Text {
                         width: parent.width
                         text: WallpaperEditorService.savePreview.accepted ? WallpaperEditorService.savePreview.plan.destinationPath : "Choose a valid destination"
                         color: WallpaperEditorService.savePreview.accepted ? Theme.textPrimary : Theme.textSecondary
                         font.family: Design.fontMono
-                        font.pixelSize: 10
+                        font.pixelSize: Design.typeLabel
                         elide: Text.ElideMiddle
                     }
                 }
@@ -159,7 +159,7 @@ Rectangle {
                 text: WallpaperEditorService.savePreflightState === "saved" ? "Project saved successfully." : WallpaperEditorService.savePreflightState === "published-with-warning" ? WallpaperEditorService.savePreflightError : WallpaperEditorService.savePreflightError
                 color: WallpaperEditorService.savePreflightState === "saved" ? Theme.success : Theme.danger
                 font.family: Design.fontText
-                font.pixelSize: 10
+                font.pixelSize: Design.typeLabel
                 wrapMode: Text.Wrap
             }
 

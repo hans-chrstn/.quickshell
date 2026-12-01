@@ -58,7 +58,7 @@ SettingPage {
 
         Text {
             Layout.fillWidth: true
-            text: "Active views stay loaded. Each view can restore its state when reopened."
+            text: "Active views stay loaded."
             color: Theme.textSecondary
             font.family: Design.fontText
             font.pixelSize: Design.typeLabel

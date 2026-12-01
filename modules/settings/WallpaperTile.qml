@@ -20,14 +20,14 @@ HighlightableSurface {
     focused: hover.hovered
     accentColor: Theme.accent
     baseColor: Theme.fillSubtle
-    cornerRadius: 12
+    cornerRadius: Design.radiusControl
     clip: true
-    scale: tap.pressed && selectable ? 0.975 : 1
+    scale: tap.pressed && selectable ? 0.97 : 1
 
     Behavior on scale {
         NumberAnimation {
-            duration: 90
-            easing.type: Easing.OutCubic
+            duration: Design.motionPressDuration
+            easing.type: Design.motionStandardEasing
         }
     }
     MediaThumbnail {
@@ -45,7 +45,7 @@ HighlightableSurface {
         visible: !preview.previewReady || hover.hovered
         Behavior on opacity {
             NumberAnimation {
-                duration: 120
+                duration: Design.motionStateDuration
             }
         }
     }

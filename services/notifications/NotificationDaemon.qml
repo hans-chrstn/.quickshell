@@ -7,6 +7,7 @@ Item {
 
     visible: false
     property var leases: ({})
+    property var pendingReloaded: []
 
     function severityFor(urgency) {
         return urgency === NotificationUrgency.Critical ? "error" : "info";
@@ -18,6 +19,7 @@ Item {
             title: notification.summary,
             message: notification.body,
             source: notification.appName,
+            icon: notification.appIcon || notification.image,
             screenName: screenName,
             dedupeKey: "freedesktop:" + notification.id,
             durationMs: notification.expireTimeout
@@ -26,8 +28,14 @@ Item {
 
     function receive(notification) {
         notification.tracked = true;
+        if (notification.lastGeneration && !NotificationService.historyLoaded) {
+            pendingReloaded = pendingReloaded.concat(notification);
+            return;
+        }
         const screenName = ScreenService.resolve("");
-        const noticeId = NotificationService.submit(requestFor(notification, screenName));
+        const request = requestFor(notification, screenName);
+        const prior = notification.lastGeneration ? NotificationService.history.find(item => item.dedupeKey === request.dedupeKey && item.source === request.source && item.title === request.title && !leases[item.id]) || NotificationService.history.find(item => item.source === request.source && item.title === request.title && item.message === request.message && !leases[item.id]) : null;
+        const noticeId = prior?.id || NotificationService.submit(request);
         if (noticeId.length === 0) {
             notification.dismiss();
             return;
@@ -65,6 +73,14 @@ Item {
 
     Connections {
         target: NotificationService
+        function onHistoryLoadedChanged() {
+            if (!NotificationService.historyLoaded || root.pendingReloaded.length === 0)
+                return;
+            const pending = root.pendingReloaded;
+            root.pendingReloaded = [];
+            for (const notification of pending)
+                root.receive(notification);
+        }
         function onClosureRequested(noticeId, reason) {
             root.closeFromShell(noticeId, reason);
         }
@@ -110,6 +126,12 @@ Item {
                     lease.synchronize();
                 }
                 function onAppNameChanged() {
+                    lease.synchronize();
+                }
+                function onAppIconChanged() {
+                    lease.synchronize();
+                }
+                function onImageChanged() {
                     lease.synchronize();
                 }
                 function onUrgencyChanged() {

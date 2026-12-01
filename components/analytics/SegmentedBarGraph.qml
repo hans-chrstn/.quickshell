@@ -19,11 +19,11 @@ Item {
         return total;
     }
 
-    implicitHeight: header.implicitHeight + 5 + barHeight + (showLegend ? 5 + legend.implicitHeight : 0)
+    implicitHeight: header.implicitHeight + Design.space8 + barHeight + (showLegend ? Design.space8 + legend.implicitHeight : 0)
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 5
+        spacing: Design.space8
 
         RowLayout {
             id: header
@@ -35,7 +35,7 @@ Item {
                 text: root.title
                 color: Theme.textSecondary
                 font.family: Design.fontText
-                font.pixelSize: Design.typeLabel
+                font.pixelSize: Design.typeData
                 font.weight: Font.Medium
                 elide: Text.ElideRight
             }
@@ -45,7 +45,7 @@ Item {
                 visible: text.length > 0
                 color: Theme.textSecondary
                 font.family: Design.fontMono
-                font.pixelSize: Design.typeLabel
+                font.pixelSize: Design.typeData
             }
         }
 
@@ -71,6 +71,14 @@ Item {
                         radius: height / 2
                         color: modelData.color ?? Theme.textSecondary
                         visible: normalizedValue > 0
+
+                        Behavior on width {
+                            enabled: !Design.reducedMotion
+                            NumberAnimation {
+                                duration: Design.motionControlDuration
+                                easing.type: Design.motionStandardEasing
+                            }
+                        }
                     }
                 }
             }
@@ -80,19 +88,19 @@ Item {
             id: legend
             Layout.fillWidth: true
             visible: root.showLegend
-            spacing: 10
+            spacing: Design.space12
 
             Repeater {
                 model: root.segments
 
                 RowLayout {
                     required property var modelData
-                    spacing: 4
+                    spacing: Design.space4
 
                     Rectangle {
-                        Layout.preferredWidth: 5
-                        Layout.preferredHeight: 5
-                        radius: 3
+                        Layout.preferredWidth: Design.space8
+                        Layout.preferredHeight: Design.space8
+                        radius: Design.space4
                         color: modelData.color ?? Theme.textSecondary
                     }
 
@@ -100,7 +108,7 @@ Item {
                         text: (modelData.label ?? "") + " " + (modelData.value ?? 0)
                         color: Theme.textSecondary
                         font.family: Design.fontText
-                        font.pixelSize: Design.typeLabel
+                        font.pixelSize: Design.typeData
                     }
                 }
             }

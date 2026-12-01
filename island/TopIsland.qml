@@ -43,7 +43,7 @@ FocusScope {
     readonly property Item blurTarget: surface
     readonly property real cornerRadius: surface.cornerRadius
     readonly property int targetWidth: Math.max(0, Math.min(availableWidth - 32, displayPhase === "compact" ? collapsedWidth : Math.round((displayPhase === "media" ? (displayExpanded ? 620 : 470) : displayExpanded ? 640 : 460) * SettingsService.topIslandExpandedScale / 100)))
-    readonly property int targetHeight: displayPhase === "compact" ? 64 : displayPhase === "media" ? (displayExpanded ? 326 : 190) : displayPhase === "notifications" ? (displayExpanded ? 344 : 190) : (displayExpanded ? 356 : 230)
+    readonly property int targetHeight: displayPhase === "compact" ? 64 : displayPhase === "media" ? (displayExpanded ? 326 : 190) : displayPhase === "notifications" ? (displayExpanded ? 540 : 286) : (displayExpanded ? 356 : 230)
 
     width: targetWidth
     height: targetHeight
@@ -296,6 +296,7 @@ FocusScope {
             sourceComponent: Component {
                 TopIslandNotifications {
                     expanded: root.displayExpanded
+                    screenName: root.screenName
                 }
             }
         }

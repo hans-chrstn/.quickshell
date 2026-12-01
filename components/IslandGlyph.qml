@@ -44,6 +44,25 @@ Canvas {
             ctx.beginPath();
             ctx.arc(8.5, 8.5, 5.35, -0.78, Math.PI + 0.78);
             ctx.stroke();
+        } else if (root.name === "camera") {
+            ctx.beginPath();
+            ctx.moveTo(2.3, 5.3);
+            ctx.lineTo(5.0, 5.3);
+            ctx.lineTo(6.2, 3.6);
+            ctx.lineTo(10.8, 3.6);
+            ctx.lineTo(12.0, 5.3);
+            ctx.lineTo(14.7, 5.3);
+            ctx.quadraticCurveTo(15.2, 5.3, 15.2, 5.9);
+            ctx.lineTo(15.2, 12.9);
+            ctx.quadraticCurveTo(15.2, 13.5, 14.6, 13.5);
+            ctx.lineTo(2.4, 13.5);
+            ctx.quadraticCurveTo(1.8, 13.5, 1.8, 12.9);
+            ctx.lineTo(1.8, 5.9);
+            ctx.quadraticCurveTo(1.8, 5.3, 2.3, 5.3);
+            ctx.closePath();
+            ctx.moveTo(11.3, 9.2);
+            ctx.arc(8.5, 9.2, 2.8, 0, Math.PI * 2);
+            ctx.stroke();
         } else if (root.name === "settings") {
             for (let i = 0; i < 8; ++i) {
                 const angle = i * Math.PI / 4;
@@ -168,25 +187,25 @@ Canvas {
             ctx.stroke();
         } else if (root.name === "ethernet") {
             ctx.beginPath();
-            ctx.moveTo(4.1, 2.5);
-            ctx.lineTo(12.9, 2.5);
-            ctx.lineTo(12.9, 8.2);
-            ctx.lineTo(10.6, 10.5);
-            ctx.lineTo(6.4, 10.5);
-            ctx.lineTo(4.1, 8.2);
+            ctx.moveTo(2.8, 3.0);
+            ctx.lineTo(14.2, 3.0);
+            ctx.lineTo(14.2, 10.3);
+            ctx.lineTo(10.7, 10.3);
+            ctx.lineTo(10.7, 12.5);
+            ctx.lineTo(6.3, 12.5);
+            ctx.lineTo(6.3, 10.3);
+            ctx.lineTo(2.8, 10.3);
             ctx.closePath();
-            ctx.moveTo(6.4, 10.5);
-            ctx.lineTo(6.4, 14.4);
-            ctx.moveTo(10.6, 10.5);
-            ctx.lineTo(10.6, 14.4);
-            ctx.moveTo(3.5, 14.4);
-            ctx.lineTo(13.5, 14.4);
-            ctx.moveTo(6.4, 5.1);
-            ctx.lineTo(6.4, 7.3);
-            ctx.moveTo(8.5, 5.1);
-            ctx.lineTo(8.5, 7.3);
-            ctx.moveTo(10.6, 5.1);
-            ctx.lineTo(10.6, 7.3);
+            ctx.moveTo(8.5, 12.5);
+            ctx.lineTo(8.5, 15.0);
+            ctx.moveTo(5.4, 3.0);
+            ctx.lineTo(5.4, 5.3);
+            ctx.moveTo(7.5, 3.0);
+            ctx.lineTo(7.5, 5.3);
+            ctx.moveTo(9.5, 3.0);
+            ctx.lineTo(9.5, 5.3);
+            ctx.moveTo(11.6, 3.0);
+            ctx.lineTo(11.6, 5.3);
             ctx.stroke();
         } else if (root.name === "headphones") {
             ctx.beginPath();

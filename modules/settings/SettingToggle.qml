@@ -41,7 +41,7 @@ Item {
         ToggleSwitch {
             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
             checked: root.checked
-            activeColor: root.dangerous ? Theme.statusDanger : Theme.accent
+            activeColor: root.dangerous ? Theme.danger : Theme.accent
             accessibleName: root.title
             onToggled: checked => root.toggled(checked)
         }

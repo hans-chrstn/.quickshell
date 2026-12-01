@@ -80,7 +80,7 @@ SettingPage {
             value: summary.unloaded,
             color: Theme.textSecondary
         }
-    ]
+    ].filter(segment => segment.value > 0)
 
     readonly property var budgetSegments: {
         const used = Math.max(0, Number(summary.used ?? 0));
@@ -119,16 +119,6 @@ SettingPage {
         return "Unloaded";
     }
 
-    function stateColor(record) {
-        if (record.active)
-            return Theme.success;
-        if (record.adaptiveCandidate)
-            return Theme.warning;
-        if (record.loaded)
-            return Theme.accent;
-        return Theme.textSecondary;
-    }
-
     function refresh() {
         snapshot = LifecycleService.snapshot();
     }
@@ -147,29 +137,51 @@ SettingPage {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 8
+        spacing: Design.space16
 
         SettingsHeader {
             title: "Lifecycle"
         }
 
-        LifecycleSummaryStrip {
+        RowLayout {
             Layout.fillWidth: true
-            summary: root.summary
+            spacing: Design.space8
+
+            Text {
+                text: root.summary.active
+                color: Theme.textPrimary
+                font.family: Design.fontMono
+                font.pixelSize: Design.typeDisplay
+                font.weight: Font.DemiBold
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: "active resources"
+                color: Theme.textSecondary
+                font.family: Design.fontText
+                font.pixelSize: Design.typeBody
+            }
+
+            Text {
+                text: root.rows.length + " total"
+                color: Theme.textSecondary
+                font.family: Design.fontText
+                font.pixelSize: Design.typeBody
+            }
         }
 
         SegmentedBarGraph {
             Layout.fillWidth: true
             segments: root.stateSegments
-            title: "Resource distribution"
-            valueText: root.rows.length + " total"
+            title: "Resource state"
         }
 
         SegmentedBarGraph {
             Layout.fillWidth: true
             segments: root.budgetSegments
-            title: "Inactive resource budget"
-            valueText: root.summary.used + "/" + root.summary.budget + " · " + (root.snapshot.adaptivePolicy?.plan?.candidateCount ?? 0) + " candidates"
+            title: "Retention budget"
+            valueText: root.summary.used + " / " + root.summary.budget
             showLegend: false
         }
 
@@ -178,17 +190,10 @@ SettingPage {
 
             Text {
                 Layout.fillWidth: true
-                text: root.rows.length + " session resources"
+                text: root.snapshot.adaptivePolicy?.enabled ? "Adaptive retention is on" : "Adaptive retention is off"
                 color: Theme.textSecondary
                 font.family: Design.fontText
-                font.pixelSize: Design.typeBody
-            }
-
-            Text {
-                text: (root.snapshot.adaptivePolicy?.enabled ? "Adaptive on" : "Adaptive off") + " · retain " + (root.snapshot.adaptivePolicy?.plan?.retained?.length ?? 0) + " · evict " + (root.snapshot.adaptivePolicy?.plan?.evicted?.length ?? 0)
-                color: Theme.textSecondary
-                font.family: Design.fontMono
-                font.pixelSize: Design.typeLabel
+                font.pixelSize: Design.typeData
             }
         }
 
@@ -197,7 +202,7 @@ SettingPage {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            spacing: 6
+            spacing: Design.space4
             model: root.rows
             boundsBehavior: Flickable.StopAtBounds
 
@@ -214,7 +219,6 @@ SettingPage {
                 width: resourceList.width - 8
                 record: modelData
                 stateLabel: root.stateLabel(modelData)
-                stateColor: root.stateColor(modelData)
             }
         }
     }

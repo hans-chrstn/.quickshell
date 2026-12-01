@@ -12,6 +12,7 @@ FocusScope {
     property string leadingGlyph: ""
     property bool invalid: false
     property bool readOnly: false
+    property bool clearable: true
     property int maximumLength: 256
     signal accepted
 
@@ -48,9 +49,9 @@ FocusScope {
         anchors.top: parent.top
         visible: root.label.length > 0
         text: root.label
-        color: root.invalid ? Theme.statusDanger : root.activeFocus ? Theme.textSecondary : Theme.textTertiary
+        color: root.activeFocus ? Theme.textSecondary : Theme.textTertiary
         font.family: Design.fontText
-        font.pixelSize: Design.typeCaption
+        font.pixelSize: Design.typeLabel
         font.weight: Font.Medium
         elide: Text.ElideRight
 
@@ -70,10 +71,10 @@ FocusScope {
         anchors.top: labelText.visible ? labelText.bottom : parent.top
         anchors.topMargin: labelText.visible ? 6 : 0
         height: 42
-        radius: 13
+        radius: Design.radiusControl
         color: root.activeFocus ? Theme.interactionSelected : fieldHover.hovered ? Theme.interactionHover : Theme.surfaceGrouped
         border.width: 1
-        border.color: root.invalid ? Theme.alpha(Theme.statusDanger, 0.75) : root.activeFocus ? Theme.focusRing : Theme.separator
+        border.color: root.invalid ? Theme.alpha(Theme.danger, 0.75) : root.activeFocus ? Theme.focusRing : Theme.separator
 
         Behavior on color {
             ColorAnimation {
@@ -142,9 +143,9 @@ FocusScope {
             anchors.right: parent.right
             anchors.rightMargin: 5
             anchors.verticalCenter: parent.verticalCenter
-            width: 32
-            height: 32
-            visible: root.enabled && !root.readOnly && root.text.length > 0
+            width: Design.minimumTouchTarget
+            height: Design.minimumTouchTarget
+            visible: root.enabled && root.clearable && !root.readOnly && root.text.length > 0
             glyph: "close"
             glyphSize: 13
             accessibleName: "Clear text"
@@ -173,9 +174,9 @@ FocusScope {
         anchors.topMargin: 6
         visible: root.supportingText.length > 0
         text: root.supportingText
-        color: root.invalid ? Theme.statusDanger : Theme.textTertiary
+        color: root.invalid ? Theme.textSecondary : Theme.textTertiary
         font.family: Design.fontText
-        font.pixelSize: 9
+        font.pixelSize: Design.typeLabel
         elide: Text.ElideRight
 
         Behavior on color {

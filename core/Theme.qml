@@ -17,6 +17,9 @@ Singleton {
     readonly property color glassPanelExpanded: "#c9101218"
     readonly property color glassPanelStroke: "#38ffffff"
     readonly property color glassPanelHighlight: "#48ffffff"
+    readonly property color notificationLockSurface: "#bb222b37"
+    readonly property color notificationLockBack: "#8a222b37"
+    readonly property color notificationLockStroke: "#3bffffff"
 
     readonly property color interactionRest: "transparent"
     readonly property color interactionHover: "#0dffffff"
@@ -28,13 +31,7 @@ Singleton {
     readonly property color valueThumb: "#f7f7f8"
     readonly property color valueThumbBorder: "#24000000"
 
-    readonly property color projectAccent: "#ff9f0a"
-    readonly property color selection: projectAccent
-    readonly property color statusSuccess: "#30d158"
-    readonly property color statusWarning: "#ffd60a"
-    readonly property color statusPrivacy: "#ff9f0a"
-    readonly property color statusDanger: "#ff453a"
-
+    readonly property color selection: accent
     readonly property color islandCollapsed: "#f2050505"
     readonly property color islandExpanded: islandCollapsed
     readonly property color overlay: "#f01c1c1c"

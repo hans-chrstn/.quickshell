@@ -34,7 +34,7 @@ SettingPage {
             SettingSlider {
                 Layout.fillWidth: true
                 title: "Entrance fade"
-                description: "Shared shell surfaces"
+                description: "When panels open"
                 from: 150
                 to: 600
                 stepSize: 10
@@ -44,7 +44,7 @@ SettingPage {
             SettingSlider {
                 Layout.fillWidth: true
                 title: "Exit fade"
-                description: "Shared shell surfaces"
+                description: "When panels close"
                 from: 180
                 to: 700
                 stepSize: 10
@@ -54,7 +54,7 @@ SettingPage {
             SettingSlider {
                 Layout.fillWidth: true
                 title: "Content reveal"
-                description: "Page and route changes"
+                description: "When content changes"
                 from: 100
                 to: 400
                 stepSize: 10

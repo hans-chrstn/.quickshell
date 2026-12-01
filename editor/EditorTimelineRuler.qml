@@ -38,7 +38,7 @@ Rectangle {
         color: Theme.textSecondary
         opacity: 0.68
         font.family: Design.fontText
-        font.pixelSize: 8
+        font.pixelSize: Design.typeLabel
         font.letterSpacing: 0.8
         font.weight: Font.DemiBold
     }
@@ -75,7 +75,7 @@ Rectangle {
                     text: modelData.label
                     color: Theme.textSecondary
                     font.family: Design.fontMono
-                    font.pixelSize: 8
+                    font.pixelSize: Design.typeLabel
                 }
             }
         }

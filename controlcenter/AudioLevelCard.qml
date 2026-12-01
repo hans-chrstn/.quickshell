@@ -3,7 +3,7 @@ import qs.components
 import qs.core
 import qs.services.audio
 
-Rectangle {
+Item {
     id: root
 
     required property string role
@@ -16,24 +16,11 @@ Rectangle {
     readonly property string title: outputRole ? "Output" : "Input"
     readonly property string glyph: outputRole ? muted ? "volumeMuted" : level > 0.45 ? "volumeHigh" : "volumeLow" : muted ? "microphoneMuted" : "microphone"
 
-    radius: Design.radiusGrouped
-    color: Theme.fillSubtle
-    border.color: Theme.separatorQuiet
     opacity: available ? 1 : 0.48
 
-    IconMark {
+    Text {
         x: Design.space16
         y: Design.space16
-        width: 42
-        height: 42
-        glyph: root.glyph
-        glyphSize: 22
-        glyphColor: Theme.accent
-    }
-
-    Text {
-        x: 70
-        y: Design.space20
         text: root.title
         color: Theme.textPrimary
         font.family: Design.fontDisplay
@@ -42,9 +29,9 @@ Rectangle {
     }
 
     Text {
-        x: 70
-        y: 43
-        width: parent.width - x - Design.space12
+        x: Design.space16
+        y: 42
+        width: parent.width - x - 118
         text: root.available ? String(root.audioState?.name || "Default device") : "Unavailable"
         color: Theme.textSecondary
         font.family: Design.fontText
@@ -54,19 +41,20 @@ Rectangle {
     }
 
     Text {
-        x: Design.space16
-        y: Math.max(82, parent.height * 0.38)
+        anchors.right: parent.right
+        anchors.rightMargin: Design.space16
+        y: Design.space12
         text: root.muted ? "Muted" : Math.round(root.level * 100) + "%"
         color: root.muted ? Theme.textSecondary : Theme.textPrimary
         font.family: Design.fontDisplay
-        font.pixelSize: Design.typeDisplay + 14
+        font.pixelSize: Design.typeDisplay + 8
         font.weight: Font.Medium
     }
 
     GlyphButton {
         id: muteButton
         x: Design.space12
-        y: parent.height - height - Design.space16
+        y: parent.height - height - Design.space20
         width: 42
         height: 42
         glyph: root.glyph
@@ -91,5 +79,13 @@ Rectangle {
         Accessible.name: root.title + " volume"
         onLevelEdited: value => AudioService.setMasterVolume(root.role, value)
         onStepRequested: steps => AudioService.adjustMasterVolume(root.role, steps)
+    }
+
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 1
+        color: Theme.separator
     }
 }

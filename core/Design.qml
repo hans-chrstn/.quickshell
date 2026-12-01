@@ -12,6 +12,9 @@ Singleton {
     readonly property int typeDisplay: 22
     readonly property int typeTitle: 17
     readonly property int typeBody: 13
+    readonly property int typeNotificationTitle: 15
+    readonly property int typeNotificationBody: 13
+    readonly property int typeData: 12
     readonly property int typeLabel: 11
     readonly property int typeCaption: 10
 
@@ -26,6 +29,7 @@ Singleton {
 
     readonly property int radiusControl: 10
     readonly property int radiusGrouped: 14
+    readonly property int radiusNotification: 12
     readonly property int radiusPanel: 22
     readonly property int radiusWorkspace: 28
     readonly property int radiusCapsule: 999
@@ -41,6 +45,12 @@ Singleton {
     readonly property int motionStateDuration: motionDuration(140)
     readonly property int motionControlDuration: motionDuration(170)
     readonly property int motionTravelDuration: motionDuration(190)
+    readonly property int errorShakeStepDuration: reducedMotion ? 0 : 48
+    readonly property int errorShakeDistance: 8
+    readonly property int progressSpinDuration: motionDuration(900)
+    readonly property int tooltipInitialDelay: motionDuration(420)
+    readonly property int scrollBarIdleDelay: 1200
+    readonly property int scrollBarFadeOutDuration: motionDuration(450)
     readonly property int settingsRowStagger: motionDuration(34)
     readonly property int settingsRowEntrance: motionDuration(300)
     readonly property int motionExitDuration: motionDuration(220)
@@ -81,9 +91,9 @@ Singleton {
     readonly property real mediaScrubLowerAmplitude: 2
     readonly property real mediaTrackRevealScale: 0.94
     readonly property int mediaTrackRevealDuration: motionDuration(300)
-    readonly property int mediaTrackRevealEasing: Easing.OutBack
+    readonly property int mediaTrackRevealEasing: Easing.OutCubic
     readonly property int weatherPulseDuration: motionDuration(820)
-    readonly property int notificationRowHeight: 48
+    readonly property int notificationRowHeight: 78
     readonly property int launcherRowHeight: 46
     readonly property int launcherActionHeight: 35
     readonly property int launcherResultStagger: motionDuration(24)
@@ -97,8 +107,17 @@ Singleton {
     readonly property int controlRailItemGap: 9
     readonly property int controlRailOuterGap: 12
     readonly property int controlRailEdgeWidth: 9
+    readonly property int controlRailSelectionDuration: motionDuration(250)
+    readonly property int controlRailSelectionStretchLimit: 28
+    readonly property real controlRailSelectionStretchFactor: 0.22
     readonly property int controlBodyWidth: 650
     readonly property int controlBodyHeight: 520
+    readonly property int controlCaptureBodyHeight: 600
+    readonly property int controlCaptureRegionBodyHeight: 720
+    readonly property int controlSettingsBodyWidth: 900
+    readonly property int controlSettingsBodyHeight: 720
+    readonly property int controlEditorBodyWidth: editorMaximumWidth + space16
+    readonly property int controlEditorBodyHeight: editorMaximumHeight + space16
     readonly property int controlRailHideDelay: 620
     readonly property int controlPageRevealDelay: motionDuration(420)
     readonly property int controlPageCollapseDelay: motionDuration(240)
@@ -107,6 +126,11 @@ Singleton {
     readonly property int osdBottomGap: 28
     readonly property int osdHoldDuration: 3000
     readonly property int osdRetireDuration: 520
+    readonly property int lockNotificationWidth: 440
+    readonly property int lockDockWidth: 400
+    readonly property int lockMediaHeight: 96
+    readonly property int lockCredentialHeight: 56
+    readonly property int lockConfirmationHeight: 88
 
     readonly property int wing: SettingsService.islandWing
     readonly property int collapsedWidth: SettingsService.islandCollapsedWidth

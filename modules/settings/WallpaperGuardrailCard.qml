@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import qs.components
 import qs.core
 import qs.services.config
 import qs.services.wallpaper
@@ -44,7 +45,8 @@ Rectangle {
             }
 
             Text {
-                text: root.assessment?.state !== "ready" ? "Unavailable" : root.severity >= 2 ? "High demand" : root.severity === 1 ? "Medium demand" : "Low demand"
+                visible: root.assessment?.state === "ready"
+                text: root.severity >= 2 ? "High demand" : root.severity === 1 ? "Medium demand" : "Low demand"
                 color: Theme.textSecondary
                 font.family: Design.fontText
                 font.pixelSize: Design.typeLabel
@@ -52,12 +54,19 @@ Rectangle {
             }
         }
 
+        ProgressGlyph {
+            visible: ["unknown", "queued", "probing"].indexOf(root.assessment?.state) >= 0
+            running: visible
+            Layout.preferredWidth: Design.space24
+            Layout.preferredHeight: Design.space24
+            accessibleName: "Inspecting media metadata"
+        }
+
         Text {
             Layout.fillWidth: true
+            visible: ["unknown", "queued", "probing"].indexOf(root.assessment?.state) < 0
             text: {
                 const value = root.assessment || ({});
-                if (["unknown", "queued", "probing"].indexOf(value.state) >= 0)
-                    return "Inspecting media metadata…";
                 if (value.state !== "ready")
                     return "Media metadata is unavailable";
                 if (value.kind !== "video")
@@ -90,18 +99,23 @@ Rectangle {
             Layout.fillWidth: true
             visible: root.assessment?.kind === "video"
 
+            ProgressGlyph {
+                visible: ["optimizing", "preparing", "checking", "inspecting"].indexOf(root.optimization?.state) >= 0
+                running: visible
+                Layout.preferredWidth: Design.space24
+                Layout.preferredHeight: Design.space24
+                accessibleName: root.optimization?.state === "optimizing" ? "Optimizing wallpaper" : "Checking optimized copy"
+            }
+
             Text {
                 Layout.fillWidth: true
+                visible: ["optimizing", "preparing", "checking", "inspecting"].indexOf(root.optimization?.state) < 0
                 text: {
                     const state = String(root.optimization?.state || "idle");
                     if (WallpaperOptimizationPolicyService.isOptimizedPath(root.assessment?.path || ""))
                         return "Using a performance-optimized cache copy";
                     if (!ConfigService.allowWallpaperOptimization)
                         return "Optimization is disabled in Wallpaper Options";
-                    if (state === "optimizing")
-                        return "Creating optimized copy…";
-                    if (state === "preparing" || state === "checking" || state === "inspecting")
-                        return "Checking optimized copy…";
                     if (root.optimizedCopyApplied)
                         return "Optimized copy applied";
                     if (root.optimizedCopyAvailable)

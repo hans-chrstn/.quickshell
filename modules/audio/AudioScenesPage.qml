@@ -93,12 +93,8 @@ Item {
         }
     }
 
-    Rectangle {
+    Item {
         anchors.fill: parent
-        radius: 22
-        color: Theme.fillSubtle
-        border.width: 1
-        border.color: Theme.separatorQuiet
 
         ColumnLayout {
             anchors.fill: parent

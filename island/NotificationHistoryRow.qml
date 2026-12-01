@@ -7,20 +7,21 @@ Item {
 
     required property var group
     property bool expandedLayout: false
+    property bool lockSurface: false
     property bool groupExpanded: false
     property string expandedNoticeId: ""
     property real groupReveal: groupExpanded ? 1 : 0
-    readonly property bool stacked: group.count > 1
+    readonly property bool stacked: group.count > 1 || group.items.length > 1
     readonly property var latest: group.items[0]
-    readonly property bool singleBodyVisible: !stacked && expandedNoticeId === latest.id && latest.message.length > 0
-    readonly property color severityColor: latest.severity === "error" ? Theme.danger : latest.severity === "warning" ? Theme.warning : latest.severity === "success" ? Theme.success : Theme.accent
+    readonly property real revealProgress: Math.max(0, Math.min(1, groupReveal))
 
     signal groupRequested(string key)
     signal noticeRequested(string id)
     signal removeRequested(string id)
+    signal clearGroupRequested(string key)
 
     clip: true
-    implicitHeight: mainCard.height + (stacked ? 6 : 0) + (stacked ? members.implicitHeight * Math.max(0, Math.min(1, groupReveal)) : 0)
+    implicitHeight: stacked ? (frontCard.height + Design.space12) * (1 - revealProgress) + expandedSurface.height * revealProgress : frontCard.height
 
     Behavior on groupReveal {
         enabled: !Design.reducedMotion
@@ -30,225 +31,113 @@ Item {
     }
 
     Rectangle {
-        visible: root.stacked && !root.groupExpanded
+        visible: root.stacked && root.revealProgress < 0.5
+        opacity: 1 - root.revealProgress * 2
         x: Design.space12
-        y: 6
+        y: Design.space12
         width: parent.width - Design.space24
-        height: mainCard.height
-        radius: Design.radiusGrouped
-        color: Theme.fillQuiet
-        border.color: Theme.separatorQuiet
+        height: frontCard.height
+        radius: Design.radiusNotification
+        color: root.lockSurface ? Theme.notificationLockBack : Theme.fillQuiet
+        border.color: root.lockSurface ? Theme.notificationLockStroke : Theme.separatorQuiet
     }
 
     Rectangle {
-        visible: root.stacked && !root.groupExpanded
+        visible: root.stacked && root.revealProgress < 0.5
+        opacity: 1 - root.revealProgress * 2
         x: Design.space6
-        y: 3
+        y: Design.space6
         width: parent.width - Design.space12
-        height: mainCard.height
-        radius: Design.radiusGrouped
-        color: Theme.fillSubtle
-        border.color: Theme.separatorQuiet
+        height: frontCard.height
+        radius: Design.radiusNotification
+        color: root.lockSurface ? Theme.notificationLockBack : Theme.fillSubtle
+        border.color: root.lockSurface ? Theme.notificationLockStroke : Theme.separatorQuiet
     }
 
-    Rectangle {
-        id: mainCard
+    NotificationCard {
+        id: frontCard
         width: parent.width
-        height: Design.notificationRowHeight + (root.singleBodyVisible ? singleBody.implicitHeight + Design.space12 : 0)
+        visible: !root.stacked || root.revealProgress < 0.5
+        opacity: root.stacked ? 1 - root.revealProgress * 2 : 1
+        notice: root.latest
+        count: root.group.count
+        stacked: root.stacked
+        expandedLayout: root.expandedLayout
+        lockSurface: root.lockSurface
+        interactive: !root.lockSurface || root.stacked
+        bodyExpanded: !root.stacked && root.expandedNoticeId === root.latest.id
+        onActivated: root.stacked ? root.groupRequested(root.group.key) : root.noticeRequested(root.latest.id)
+        onRemoveRequested: root.removeRequested(root.latest.id)
+    }
+
+    Item {
+        id: expandedSurface
+        width: parent.width
+        height: header.height + members.implicitHeight
+        visible: root.stacked && root.revealProgress > 0.5
+        enabled: root.groupExpanded && root.revealProgress > 0.95
+        opacity: Math.max(0, root.revealProgress * 2 - 1)
         clip: true
-        radius: Design.radiusGrouped
-        color: mainPointer.containsMouse ? Theme.fillElevated : Theme.fillSubtle
-        border.color: root.groupExpanded || root.singleBodyVisible ? Theme.tintBorder(root.severityColor) : Theme.separatorQuiet
 
-        Behavior on height {
-            enabled: !Design.reducedMotion
-            SpatialSpring {
-                phase: "morph"
-            }
-        }
-
-        IslandGlyph {
-            x: Design.space12
-            y: (Design.notificationRowHeight - height) / 2
-            width: 16
-            height: 16
-            name: "bell"
-            glyphColor: root.severityColor
-        }
-
-        Text {
-            id: titleText
-            x: 40
-            y: root.latest.source.length > 0 ? 8 : (Design.notificationRowHeight - height) / 2
-            width: parent.width - x - (root.stacked ? 58 : root.expandedLayout ? 54 : 18)
-            text: root.latest.source.length > 0 ? root.latest.source : root.latest.title
-            color: Theme.textPrimary
-            font.family: Design.fontDisplay
-            font.pixelSize: Design.typeBody
-            font.weight: Font.DemiBold
-            elide: Text.ElideRight
-            textFormat: Text.PlainText
-        }
-
-        Text {
-            visible: root.latest.source.length > 0
-            x: titleText.x
-            y: 27
-            width: titleText.width
-            text: root.latest.title
-            color: Theme.textSecondary
-            font.family: Design.fontText
-            font.pixelSize: Design.typeLabel
-            elide: Text.ElideRight
-            textFormat: Text.PlainText
-        }
-
-        Rectangle {
-            visible: root.stacked
-            x: parent.width - width - Design.space12
-            y: (Design.notificationRowHeight - height) / 2
-            width: Math.max(27, countText.implicitWidth + Design.space12)
-            height: 25
-            radius: height / 2
-            color: Theme.fillStrong
+        Item {
+            id: header
+            width: parent.width
+            height: 44
 
             Text {
-                id: countText
-                anchors.centerIn: parent
-                text: root.group.count
+                x: Design.space8
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - x - (root.lockSurface ? 44 : 92)
+                text: root.group.source || root.latest.title
                 color: Theme.textPrimary
                 font.family: Design.fontText
-                font.pixelSize: Design.typeLabel
+                font.pixelSize: Design.typeBody
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
+
+            GlyphButton {
+                x: parent.width - (root.lockSurface ? 40 : 80)
+                anchors.verticalCenter: parent.verticalCenter
+                width: 36
+                height: 36
+                glyph: "chevronLeft"
+                accessibleName: "Collapse " + (root.group.source || root.latest.title) + " notifications"
+                onActivated: root.groupRequested(root.group.key)
+            }
+
+            GlyphButton {
+                visible: !root.lockSurface
+                x: parent.width - 40
+                anchors.verticalCenter: parent.verticalCenter
+                width: 36
+                height: 36
+                glyph: "trash"
+                accessibleName: "Clear " + (root.group.source || root.latest.title) + " notifications"
+                onActivated: root.clearGroupRequested(root.group.key)
             }
         }
 
-        Text {
-            id: singleBody
-            visible: root.latest.message.length > 0
-            x: titleText.x
-            y: Design.notificationRowHeight
-            width: parent.width - x - Design.space12
-            text: root.latest.message
-            color: Theme.textSecondary
-            font.family: Design.fontText
-            font.pixelSize: Design.typeBody
-            wrapMode: Text.Wrap
-            textFormat: Text.PlainText
-            opacity: root.singleBodyVisible ? 1 : 0
+        Column {
+            id: members
+            y: header.height
+            width: parent.width
+            spacing: Design.space6
 
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Design.springContentFadeInDuration
-                }
-            }
-        }
+            Repeater {
+                model: root.stacked && (root.groupExpanded || root.revealProgress > 0.01) ? root.group.items : []
 
-        MouseArea {
-            id: mainPointer
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.stacked ? root.groupRequested(root.group.key) : root.noticeRequested(root.latest.id)
-            Accessible.role: Accessible.Button
-            Accessible.name: root.stacked ? "Expand " + (root.latest.source || root.latest.title) + " notification stack" : "Expand " + root.latest.title
-        }
-
-        GlyphButton {
-            visible: root.expandedLayout && !root.stacked
-            x: parent.width - width - Design.space4
-            y: (Design.notificationRowHeight - height) / 2
-            width: 34
-            height: 34
-            glyph: "close"
-            glyphSize: 13
-            accessibleName: "Remove " + root.latest.title
-            onActivated: root.removeRequested(root.latest.id)
-        }
-    }
-
-    Column {
-        id: members
-        visible: root.stacked && root.groupReveal > 0.01
-        opacity: Math.max(0, Math.min(1, root.groupReveal))
-        x: Design.space12
-        y: mainCard.height + Design.space6
-        width: parent.width - Design.space12
-        spacing: Design.space4
-
-        Repeater {
-            model: root.stacked && (root.groupExpanded || root.groupReveal > 0.01) ? root.group.items : []
-
-            Rectangle {
-                required property var modelData
-                readonly property bool bodyVisible: root.expandedNoticeId === modelData.id && modelData.message.length > 0
-                width: members.width
-                height: Math.max(38, memberTitle.implicitHeight + Design.space16) + (bodyVisible ? memberBody.implicitHeight + Design.space8 : 0)
-                clip: true
-                radius: Design.radiusControl
-                color: memberPointer.containsMouse ? Theme.fillElevated : Theme.fillQuiet
-                border.color: bodyVisible ? Theme.tintBorder(root.severityColor) : Theme.separatorQuiet
-
-                Behavior on height {
-                    enabled: !Design.reducedMotion
-                    SpatialSpring {
-                        phase: "morph"
-                    }
-                }
-
-                Text {
-                    id: memberTitle
-                    x: Design.space12
-                    y: Design.space8
-                    width: parent.width - Design.space24 - (root.expandedLayout ? 34 : 0)
-                    text: modelData.title
-                    color: Theme.textPrimary
-                    font.family: Design.fontText
-                    font.pixelSize: Design.typeBody
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
-                }
-
-                Text {
-                    id: memberBody
-                    visible: modelData.message.length > 0
-                    x: memberTitle.x
-                    y: Math.max(38, memberTitle.implicitHeight + Design.space16)
-                    width: memberTitle.width
-                    text: modelData.message
-                    color: Theme.textSecondary
-                    font.family: Design.fontText
-                    font.pixelSize: Design.typeBody
-                    wrapMode: Text.Wrap
-                    textFormat: Text.PlainText
-                    opacity: parent.bodyVisible ? 1 : 0
-
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: Design.springContentFadeInDuration
-                        }
-                    }
-                }
-
-                MouseArea {
-                    id: memberPointer
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.noticeRequested(modelData.id)
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Expand " + modelData.title
-                }
-
-                GlyphButton {
-                    visible: root.expandedLayout
-                    x: parent.width - width - Design.space4
-                    y: (Math.max(38, memberTitle.implicitHeight + Design.space16) - height) / 2
-                    width: 32
-                    height: 32
-                    glyph: "close"
-                    glyphSize: 12
-                    accessibleName: "Remove " + modelData.title
-                    onActivated: root.removeRequested(modelData.id)
+                NotificationCard {
+                    required property var modelData
+                    width: members.width
+                    notice: modelData
+                    expandedLayout: root.expandedLayout
+                    lockSurface: root.lockSurface
+                    showSourceOnLock: false
+                    interactive: !root.lockSurface
+                    bodyExpanded: root.expandedNoticeId === modelData.id
+                    onActivated: root.noticeRequested(modelData.id)
+                    onRemoveRequested: root.removeRequested(modelData.id)
                 }
             }
         }

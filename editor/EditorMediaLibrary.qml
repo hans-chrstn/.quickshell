@@ -93,20 +93,20 @@ Rectangle {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: WallpaperEditorService.activeProject ? "No media yet" : "Start with an import"
+                    text: "Import media"
                     color: Theme.textPrimary
                     font.family: Design.fontText
-                    font.pixelSize: 11
+                    font.pixelSize: Design.typeBody
                     font.weight: Font.DemiBold
                 }
                 Text {
                     width: parent.width
-                    text: WallpaperEditorService.activeProject ? "Import images, animations, or video." : "Import media to create your first wallpaper project."
+                    text: "Images, video, or audio"
                     color: Theme.textSecondary
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     font.family: Design.fontText
-                    font.pixelSize: 9
+                    font.pixelSize: Design.typeLabel
                 }
             }
         }

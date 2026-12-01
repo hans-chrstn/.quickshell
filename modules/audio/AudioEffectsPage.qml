@@ -87,12 +87,8 @@ Item {
         }
     }
 
-    Rectangle {
+    Item {
         anchors.fill: parent
-        radius: 22
-        color: Theme.fillSubtle
-        border.width: 1
-        border.color: Theme.separatorQuiet
 
         ColumnLayout {
             anchors.fill: parent
@@ -133,13 +129,6 @@ Item {
                         font.family: Design.fontText
                         font.pixelSize: 10
                     }
-                }
-
-                Text {
-                    text: root.effectsEnabled ? "On" : "Off"
-                    color: root.controlsReady ? Theme.textSecondary : Theme.textTertiary
-                    font.family: Design.fontText
-                    font.pixelSize: 10
                 }
 
                 ToggleSwitch {

@@ -12,6 +12,7 @@ import qs.services.shell
 import qs.services.ipc
 import qs.services.config
 import qs.services.controlcenter
+import qs.services.capture
 import qs.services.display
 import qs.services.island
 import qs.services.launcher
@@ -20,6 +21,7 @@ import qs.services.osd
 import qs.services.session
 import qs.services.wallpaper
 import qs.services.wallpaper.projects
+import "panels" as LocalPanels
 
 ShellRoot {
     readonly property var audioService: AudioService
@@ -35,6 +37,17 @@ ShellRoot {
     AudioNotificationBridge {}
 
     NotificationDaemon {}
+
+    Connections {
+        target: CaptureService
+        function onHideRequested() {
+            ControlCenterService.close();
+            TopIslandCommandService.hide(CaptureService.targetScreenName);
+        }
+        function onRegionPicked(screenName) {
+            ControlCenterService.openItem("capture", screenName);
+        }
+    }
 
     Connections {
         target: TransientUiCoordinator
@@ -75,6 +88,13 @@ ShellRoot {
         onPressed: SessionService.toggle()
     }
 
+    GlobalShortcut {
+        appid: "new-shell"
+        name: "lock"
+        description: "Lock the session"
+        onPressed: LockController.lock()
+    }
+
     Variants {
         model: Quickshell.screens
 
@@ -105,9 +125,18 @@ ShellRoot {
     Variants {
         model: Quickshell.screens
 
-        delegate: WallpaperEditorWindow {
+        delegate: LocalPanels.CaptureRegionWindow {
             required property var modelData
             screen: modelData
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        delegate: LocalPanels.LockPreviewWindow {
+            required property var modelData
+            variantScreen: modelData
         }
     }
 

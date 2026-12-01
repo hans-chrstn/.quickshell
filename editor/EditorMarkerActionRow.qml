@@ -13,7 +13,7 @@ HighlightableSurface {
     implicitHeight: 44
     interactive: false
     baseColor: Theme.fillQuiet
-    cornerRadius: 11
+    cornerRadius: Design.radiusControl
 
     CompactBadge {
         id: actionBadge
@@ -36,7 +36,7 @@ HighlightableSurface {
             text: root.descriptor.label
             color: Theme.textPrimary
             font.family: Design.fontText
-            font.pixelSize: 10
+            font.pixelSize: Design.typeBody
             font.weight: Font.Medium
             elide: Text.ElideRight
         }
@@ -46,7 +46,7 @@ HighlightableSurface {
             text: root.action.target ? root.action.target : "Not configured"
             color: Theme.textSecondary
             font.family: Design.fontText
-            font.pixelSize: 8
+            font.pixelSize: Design.typeLabel
             elide: Text.ElideRight
         }
     }

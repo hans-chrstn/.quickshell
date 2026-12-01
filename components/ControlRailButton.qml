@@ -13,10 +13,10 @@ InteractionFrame {
     implicitWidth: Design.controlRailButtonSize
     implicitHeight: Design.controlRailButtonSize
     cornerRadius: width / 2
-    selected: active
+    selected: false
     accentColor: Theme.accent
     selectionFillEnabled: false
-    accentSelectedOutline: active
+    accentSelectedOutline: false
     baseColor: "transparent"
     hoverColor: Theme.interactionHover
     onTriggered: activated()

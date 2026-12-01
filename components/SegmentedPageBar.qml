@@ -7,10 +7,10 @@ FocusScope {
     required property var pages
     required property string currentPage
     property color accentColor: Theme.selection
-    property real controlHeight: 32
-    property real cornerRadius: 10
-    property real labelPixelSize: 10
-    property bool reducedMotion: false
+    property real controlHeight: Design.controlHeight
+    property real cornerRadius: Design.radiusControl
+    property real labelPixelSize: Design.typeLabel
+    property bool reducedMotion: Design.reducedMotion
     signal pageSelected(string pageId)
 
     readonly property int currentIndex: pageIndex(currentPage)
@@ -42,7 +42,7 @@ FocusScope {
 
         Behavior on x {
             NumberAnimation {
-                duration: root.reducedMotion ? 70 : Design.motionTravelDuration
+                duration: root.reducedMotion ? 0 : Design.motionTravelDuration
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Design.motionControlCurve
             }
@@ -50,7 +50,7 @@ FocusScope {
 
         Behavior on width {
             NumberAnimation {
-                duration: root.reducedMotion ? 70 : Design.motionTravelDuration
+                duration: root.reducedMotion ? 0 : Design.motionTravelDuration
                 easing.type: Design.motionStandardEasing
             }
         }

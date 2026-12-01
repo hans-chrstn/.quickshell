@@ -10,12 +10,8 @@ Item {
     implicitWidth: 600
     implicitHeight: 300
 
-    Rectangle {
+    Item {
         anchors.fill: parent
-        radius: 24
-        color: Theme.fillSubtle
-        border.width: 1
-        border.color: Theme.separatorQuiet
 
         ColumnLayout {
             anchors.fill: parent

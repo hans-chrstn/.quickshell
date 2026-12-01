@@ -9,6 +9,7 @@ Popup {
     property var actions: []
     property int currentIndex: -1
     property Item returnFocusItem: null
+    property bool originRight: true
     signal actionTriggered(string actionId)
 
     function firstEnabledIndex() {
@@ -56,6 +57,7 @@ Popup {
         currentIndex = firstEnabledIndex();
         x = Math.max(8, Math.min(point.x, parent.width - implicitWidth - 8));
         y = Math.max(8, Math.min(point.y, parent.height - implicitHeight - 8));
+        originRight = point.x >= x + implicitWidth / 2;
         open();
         return true;
     }
@@ -67,7 +69,7 @@ Popup {
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     implicitWidth: 214
     implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
-    transformOrigin: Item.TopRight
+    transformOrigin: originRight ? Item.TopRight : Item.TopLeft
 
     onClosed: {
         currentIndex = -1;
@@ -90,7 +92,7 @@ Popup {
             }
             NumberAnimation {
                 property: "scale"
-                from: 0.965
+                from: 0.95
                 to: 1
                 duration: Design.motionControlDuration
                 easing.type: Easing.BezierSpline
@@ -117,7 +119,7 @@ Popup {
     }
 
     background: Rectangle {
-        radius: 15
+        radius: Design.radiusGrouped
         color: Theme.surfaceRaised
         border.width: 1
         border.color: Theme.separatorStrong

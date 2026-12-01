@@ -38,19 +38,9 @@ FocusScope {
     }
     Keys.priority: Keys.AfterItem
 
-    IslandGlyph {
-        id: titleGlyph
+    Text {
         x: Design.space20
         y: Design.space20
-        width: 25
-        height: 25
-        name: "volumeHigh"
-        glyphColor: Theme.accent
-    }
-
-    Text {
-        x: titleGlyph.x + titleGlyph.width + Design.space12
-        anchors.verticalCenter: titleGlyph.verticalCenter
         text: "Sound"
         color: Theme.textPrimary
         font.family: Design.fontDisplay

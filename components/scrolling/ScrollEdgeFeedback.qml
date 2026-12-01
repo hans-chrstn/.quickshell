@@ -36,8 +36,8 @@ Item {
 
         Behavior on opacity {
             NumberAnimation {
-                duration: 140
-                easing.type: Easing.OutCubic
+                duration: Design.motionStateDuration
+                easing.type: Design.motionStandardEasing
             }
         }
     }
@@ -64,8 +64,8 @@ Item {
 
         Behavior on opacity {
             NumberAnimation {
-                duration: 140
-                easing.type: Easing.OutCubic
+                duration: Design.motionStateDuration
+                easing.type: Design.motionStandardEasing
             }
         }
     }
@@ -92,8 +92,8 @@ Item {
 
         Behavior on opacity {
             NumberAnimation {
-                duration: 140
-                easing.type: Easing.OutCubic
+                duration: Design.motionStateDuration
+                easing.type: Design.motionStandardEasing
             }
         }
     }
@@ -120,8 +120,8 @@ Item {
 
         Behavior on opacity {
             NumberAnimation {
-                duration: 140
-                easing.type: Easing.OutCubic
+                duration: Design.motionStateDuration
+                easing.type: Design.motionStandardEasing
             }
         }
     }

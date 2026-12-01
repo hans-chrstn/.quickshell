@@ -195,8 +195,8 @@ SettingPage {
 
                     SettingToggle {
                         Layout.fillWidth: true
-                        title: "Coverage-aware suspension"
-                        description: "Pause when windows cover most of the wallpaper"
+                        title: "Pause covered wallpaper"
+                        description: "When windows cover most of the desktop"
                         checked: ConfigService.experimentalFloatingWallpaperSuspension
                         onToggled: value => SettingsService.setSetting("experimentalFloatingWallpaperSuspension", value)
                     }

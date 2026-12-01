@@ -200,11 +200,12 @@ Rectangle {
                 onActivated: WallpaperEditorService.openProjectPicker()
             }
 
-            EditorIconButton {
+            GlyphButton {
                 objectName: "editorCloseButton"
+                glyph: "close"
                 accessibleName: "Close editor"
                 enabled: WallpaperEditorService.opened
-                onClicked: WallpaperEditorService.close()
+                onActivated: WallpaperEditorService.close()
             }
         }
 

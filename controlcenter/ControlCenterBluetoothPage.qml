@@ -28,19 +28,9 @@ FocusScope {
         onTriggered: root.confirmForgetAddress = ""
     }
 
-    IslandGlyph {
-        id: titleGlyph
+    Text {
         x: Design.space20
         y: Design.space20
-        width: 25
-        height: 25
-        name: "bluetooth"
-        glyphColor: Theme.accent
-    }
-
-    Text {
-        x: titleGlyph.x + titleGlyph.width + Design.space12
-        anchors.verticalCenter: titleGlyph.verticalCenter
         text: "Bluetooth"
         color: Theme.textPrimary
         font.family: Design.fontDisplay
@@ -120,7 +110,7 @@ FocusScope {
             anchors.rightMargin: Design.space20
             anchors.verticalCenter: parent.verticalCenter
             width: 90
-            label: BluetoothService.enabled ? "On" : "Off"
+            label: BluetoothService.enabled ? "Turn off" : "Turn on"
             highlighted: BluetoothService.enabled
             enabled: BluetoothService.available
             opacity: enabled ? 1 : 0.45
@@ -138,22 +128,19 @@ FocusScope {
         font.weight: Font.DemiBold
     }
 
-    Rectangle {
+    Item {
         id: deviceCard
         x: Design.space20
         y: powerCard.y + powerCard.height + 42
         width: parent.width - Design.space20 * 2
         height: parent.height - y - Design.space20
-        radius: Design.radiusGrouped
-        color: Theme.fillSubtle
-        border.color: Theme.separator
         clip: true
 
         Text {
             anchors.centerIn: parent
             visible: root.devices.length === 0
             text: BluetoothService.enabled ? BluetoothService.scanning ? "Looking for devices" : "No devices yet" : "Turn on Bluetooth to see devices"
-            color: Theme.textTertiary
+            color: Theme.textSecondary
             font.family: Design.fontText
             font.pixelSize: Design.typeBody
         }

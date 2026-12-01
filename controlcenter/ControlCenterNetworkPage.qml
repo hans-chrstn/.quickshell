@@ -23,19 +23,9 @@ FocusScope {
         }
     }
 
-    IslandGlyph {
-        id: titleGlyph
+    Text {
         x: Design.space20
         y: Design.space20
-        width: 25
-        height: 25
-        name: "ethernet"
-        glyphColor: Theme.accent
-    }
-
-    Text {
-        x: titleGlyph.x + titleGlyph.width + Design.space12
-        anchors.verticalCenter: titleGlyph.verticalCenter
         text: "Ethernet"
         color: Theme.textPrimary
         font.family: Design.fontDisplay
@@ -72,7 +62,7 @@ FocusScope {
             height: 48
             glyph: "ethernet"
             glyphSize: 25
-            glyphColor: root.primaryLink?.connected ? Theme.statusSuccess : Theme.textSecondary
+            glyphColor: root.primaryLink?.connected ? Theme.success : Theme.textSecondary
         }
 
         Column {

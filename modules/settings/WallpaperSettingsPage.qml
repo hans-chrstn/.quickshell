@@ -21,7 +21,6 @@ SettingPage {
 
     function openEditor() {
         WallpaperEditorService.open(SettingsService.targetScreenName);
-        ControlCenterService.close();
     }
 
     Component.onCompleted: {
@@ -198,7 +197,7 @@ SettingPage {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: WallpaperCatalogService.wallpapers
-                cellWidth: Math.max(100, width / 3)
+                cellWidth: Math.max(100, width / Math.max(3, Math.floor(width / 150)))
                 cellHeight: 108
                 reuseItems: true
 

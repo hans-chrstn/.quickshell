@@ -53,7 +53,7 @@ Item {
 
         Behavior on opacity {
             NumberAnimation {
-                duration: 140
+                duration: Design.motionStateDuration
             }
         }
     }

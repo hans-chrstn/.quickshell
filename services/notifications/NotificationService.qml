@@ -247,6 +247,7 @@ Singleton {
         if (!history.some(item => item.id === noticeId))
             return false;
         history = NotificationHistory.remove(history, noticeId);
+        closureRequested(noticeId, "dismissed");
         if (historyLoaded)
             saveTimer.restart();
         return true;
@@ -273,6 +274,20 @@ Singleton {
             error: historyError,
             entries: lockSafe ? NotificationHistory.lockSafe(history) : history.slice()
         };
+    }
+
+    function clearHistoryGroup(key) {
+        const next = NotificationHistory.removeGroup(history, String(key || ""));
+        if (next.length === history.length)
+            return false;
+        const retainedIds = new Set(next.map(item => item.id));
+        for (const item of history)
+            if (!retainedIds.has(item.id))
+                closureRequested(item.id, "dismissed");
+        history = next;
+        if (historyLoaded)
+            saveTimer.restart();
+        return true;
     }
 
     function snapshot() {

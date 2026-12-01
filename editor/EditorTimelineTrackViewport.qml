@@ -98,7 +98,7 @@ Item {
                         color: Theme.textPrimary
                         elide: Text.ElideRight
                         font.family: Design.fontText
-                        font.pixelSize: 10
+                        font.pixelSize: Design.typeLabel
                         font.weight: Font.Medium
                     }
 
@@ -108,7 +108,7 @@ Item {
                         color: Theme.textSecondary
                         elide: Text.ElideRight
                         font.family: Design.fontText
-                        font.pixelSize: 8
+                        font.pixelSize: Design.typeLabel
                     }
                 }
 
@@ -247,19 +247,19 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "No tracks yet"
+            text: "No tracks"
             color: Theme.textPrimary
             font.family: Design.fontText
-            font.pixelSize: 11
+            font.pixelSize: Design.typeBody
             font.weight: Font.DemiBold
         }
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "The timeline is ready for your first media track."
+            text: "Add a track to arrange media"
             color: Theme.textSecondary
             font.family: Design.fontText
-            font.pixelSize: 9
+            font.pixelSize: Design.typeLabel
         }
     }
 }

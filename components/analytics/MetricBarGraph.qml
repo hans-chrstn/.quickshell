@@ -13,9 +13,9 @@ ColumnLayout {
         return maximum;
     }
     property string unit: ""
-    property int barHeight: 4
-    property int labelColumnWidth: 76
-    spacing: Design.space4
+    property int barHeight: Design.space8
+    property int labelColumnWidth: 88
+    spacing: Design.space12
 
     Repeater {
         model: root.metrics
@@ -31,7 +31,7 @@ ColumnLayout {
                 text: modelData.label ?? ""
                 color: Theme.textSecondary
                 font.family: Design.fontText
-                font.pixelSize: Design.typeLabel
+                font.pixelSize: Design.typeData
             }
 
             Rectangle {
@@ -45,16 +45,24 @@ ColumnLayout {
                     height: parent.height
                     radius: height / 2
                     color: modelData.color ?? Theme.accent
+
+                    Behavior on width {
+                        enabled: !Design.reducedMotion
+                        NumberAnimation {
+                            duration: Design.motionControlDuration
+                            easing.type: Design.motionStandardEasing
+                        }
+                    }
                 }
             }
 
             Text {
-                Layout.preferredWidth: 48
+                Layout.preferredWidth: 56
                 horizontalAlignment: Text.AlignRight
                 text: Number(modelData.value ?? 0).toFixed(0) + root.unit
                 color: Theme.textSecondary
                 font.family: Design.fontMono
-                font.pixelSize: Design.typeLabel
+                font.pixelSize: Design.typeData
             }
         }
     }

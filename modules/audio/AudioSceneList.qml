@@ -60,10 +60,10 @@ Item {
     Text {
         anchors.centerIn: parent
         visible: root.rows.length === 0
-        text: "Save the current sound setup as a scene"
-        color: Theme.textTertiary
+        text: "Save this sound setup with +"
+        color: Theme.textSecondary
         font.family: Design.fontText
-        font.pixelSize: 11
+        font.pixelSize: Design.typeBody
     }
 
     ListView {

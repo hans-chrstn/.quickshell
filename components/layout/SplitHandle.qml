@@ -23,12 +23,12 @@ Item {
 
         Behavior on color {
             ColorAnimation {
-                duration: 110
+                duration: Design.motionStateDuration
             }
         }
         Behavior on opacity {
             NumberAnimation {
-                duration: 110
+                duration: Design.motionStateDuration
             }
         }
     }

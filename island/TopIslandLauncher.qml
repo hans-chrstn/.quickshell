@@ -123,16 +123,13 @@ FocusScope {
         }
     }
 
-    Rectangle {
+    Item {
         id: detailCard
         visible: root.expanded && Boolean(root.selectedResult)
         x: resultList.x + resultList.width + Design.space12
         y: resultList.y
         width: root.width - x - Design.space16
-        height: resultList.height
-        radius: Design.radiusGrouped
-        color: Theme.fillQuiet
-        border.color: Theme.separatorQuiet
+        height: Math.min(resultList.height, root.selectedResult?.actions?.length > 0 ? 275 : 220)
         clip: true
 
         AppIcon {

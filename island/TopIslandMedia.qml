@@ -69,21 +69,9 @@ Item {
                     Layout.fillWidth: true
                     spacing: Design.space6
 
-                    Rectangle {
-                        Layout.preferredWidth: 5
-                        Layout.preferredHeight: 5
-                        radius: 3
-                        color: root.playing ? Theme.accent : Theme.textTertiary
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: Design.motionStateDuration
-                            }
-                        }
-                    }
-
                     Text {
                         Layout.fillWidth: true
-                        text: root.hasPlayer ? root.player.identity : "MEDIA"
+                        text: root.hasPlayer ? root.player.identity : "Media"
                         color: Theme.textTertiary
                         font.family: Design.fontText
                         font.pixelSize: Design.typeCaption

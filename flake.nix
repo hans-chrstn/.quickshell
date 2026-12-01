@@ -32,6 +32,9 @@
           ffmpeg = pkgs.ffmpeg-full;
           kirigami = pkgs.kdePackages.kirigami.unwrapped;
           qmlQuickshell = quickshell.packages.${pkgs.stdenv.hostPlatform.system}.default;
+          lockPamConfig = pkgs.writeTextDir "etc/pam.d/quickshell-lock" ''
+            auth required ${pkgs.pam}/lib/security/pam_unix.so
+          '';
           mediaEngine = pkgs.stdenv.mkDerivation {
             pname = "qs-mediaengine";
             version = "0.1.0";
@@ -113,8 +116,10 @@
                   --prefix QT_PLUGIN_PATH : "${qtImageFormats}/lib/qt-6/plugins" \
                   --prefix PATH : "${libvaUtils}/bin" \
                   --prefix PATH : "${ffmpeg}/bin" \
+                  --set QS_BUSCTL_PATH "${pkgs.systemd}/bin/busctl" \
                   --prefix XDG_DATA_DIRS : "${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}" \
                   --set QS_LOG_FILE /dev/stderr \
+                  --set QS_LOCK_PAM_DIRECTORY "${lockPamConfig}/etc/pam.d" \
                   --add-flags "--verbose"
               done
             '';
@@ -270,6 +275,7 @@
         }:
         let
           cfg = config.services.quickshell-greeter;
+          sessionFile = pkgs.writeText "quickshell-greeter-sessions.json" (builtins.toJSON cfg.sessions);
         in
         {
           options.services.quickshell-greeter = {
@@ -284,15 +290,66 @@
               default = self.packages.${pkgs.stdenv.hostPlatform.system}.config;
               description = "The package containing greeter.qml and assets.";
             };
+            sessions = lib.mkOption {
+              type = lib.types.listOf (
+                lib.types.submodule {
+                  options = {
+                    id = lib.mkOption { type = lib.types.str; };
+                    name = lib.mkOption { type = lib.types.str; };
+                    command = lib.mkOption { type = lib.types.listOf lib.types.str; };
+                  };
+                }
+              );
+              default = [
+                {
+                  id = "hyprland";
+                  name = "Hyprland";
+                  command = [
+                    "${pkgs.dbus}/bin/dbus-run-session"
+                    "${pkgs.hyprland}/bin/Hyprland"
+                  ];
+                }
+              ];
+              description = "Login sessions offered by the Quickshell greeter.";
+            };
+            localPasswordOnly = lib.mkOption {
+              type = lib.types.bool;
+              default = true;
+              description = "Authenticate greetd sessions with the local Unix password module, avoiding network authentication delays.";
+            };
           };
 
           config = lib.mkIf cfg.enable {
+            assertions = [
+              {
+                assertion = cfg.sessions != [ ];
+                message = "Quickshell greeter needs at least one login session.";
+              }
+              {
+                assertion =
+                  lib.length (lib.unique (map (session: session.id) cfg.sessions)) == lib.length cfg.sessions;
+                message = "Quickshell greeter session IDs must be unique.";
+              }
+              {
+                assertion = lib.all (
+                  session:
+                  session.id != ""
+                  && session.name != ""
+                  && session.command != [ ]
+                  && lib.all (part: part != "") session.command
+                ) cfg.sessions;
+                message = "Quickshell greeter sessions need a name, ID, and nonempty command.";
+              }
+            ];
+
             users.users.greeter.extraGroups = [
               "video"
               "input"
               "render"
               "seat"
             ];
+            users.users.greeter.home = "/var/lib/quickshell-greeter";
+            users.users.greeter.createHome = true;
             services.seatd.enable = true;
 
             services.greetd = {
@@ -300,37 +357,20 @@
               settings = {
                 terminal.vt = 1;
                 default_session = {
-                  command =
-                    let
-                      hyprlandConfig = pkgs.writeText "greeter-hyprland.conf" ''
-                        exec-once = sh -c "stty -isig; ${cfg.package}/bin/quickshell --path ${cfg.configPackage}/greeter.qml; hyprctl dispatch exit"
-
-                        misc {
-                          disable_hyprland_logo = true
-                          disable_splash_rendering = true
-                          background_color = 0x000000
-                        }
-
-                        decoration {
-                          rounding = 0
-                        }
-
-                        monitor = ,prefer,auto,1
-                      '';
-                    in
-                    "${pkgs.dbus}/bin/dbus-run-session ${pkgs.hyprland}/bin/hyprland --config ${hyprlandConfig}";
+                  command = "${pkgs.dbus}/bin/dbus-run-session ${pkgs.labwc}/bin/labwc -S \"${cfg.package}/bin/quickshell --path ${cfg.configPackage}/greeter.qml\"";
                   user = "greeter";
                 };
               };
             };
 
             environment.systemPackages = [
-              pkgs.hyprland
+              pkgs.labwc
               cfg.package
             ];
             environment.variables.WLR_NO_HARDWARE_CURSORS = "1";
 
             systemd.services.greetd.serviceConfig = {
+              Environment = "QS_GREETER_SESSION_FILE=${sessionFile}";
               Type = "idle";
               StandardInput = "null";
               StandardOutput = "journal";
@@ -343,6 +383,15 @@
             services.gnome.gnome-keyring.enable = true;
             security.pam.services.login.enableGnomeKeyring = true;
             security.pam.services.greetd.enableGnomeKeyring = true;
+            security.pam.services.greetd.rules.auth = lib.mkIf cfg.localPasswordOnly (
+              lib.mkForce {
+                unix = {
+                  order = 100;
+                  control = "required";
+                  modulePath = config.security.pam.pam_unixModulePath;
+                };
+              }
+            );
           };
         };
 

@@ -2,8 +2,9 @@ import QtQuick
 import QtQuick.Layouts
 import qs.components.analytics
 import qs.core
+import qs.services.wallpaper
 
-Rectangle {
+Item {
     id: root
 
     required property var snapshot
@@ -23,76 +24,77 @@ Rectangle {
         }
     ]
 
-    implicitHeight: snapshot.scannedAt > 0 ? 164 : 76
-    radius: Design.radiusGrouped
-    color: Theme.fillSubtle
-    border.width: 1
-    border.color: Theme.separator
+    implicitHeight: snapshot.scannedAt > 0 ? 144 : 88
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 10
-        spacing: 6
+        anchors.margins: Design.space8
+        spacing: Design.space8
 
         RowLayout {
             Layout.fillWidth: true
 
             Text {
                 Layout.fillWidth: true
-                text: "Cache composition"
+                text: "Cache storage"
                 color: Theme.textPrimary
                 font.family: Design.fontText
                 font.pixelSize: Design.typeBody
                 font.weight: Font.DemiBold
             }
 
-            Text {
-                text: root.snapshot.scanning ? "Measuring…" : root.snapshot.scannedAt > 0 ? "Measured" : "Not measured"
-                color: Theme.textSecondary
-                font.family: Design.fontMono
-                font.pixelSize: Design.typeLabel
+            SettingButton {
+                visible: !root.snapshot.scanning
+                label: root.snapshot.scannedAt > 0 ? "Refresh" : "Measure"
+                onClicked: WallpaperCacheService.scan()
             }
         }
 
-        DonutChart {
+        SegmentedBarGraph {
             Layout.fillWidth: true
             visible: root.snapshot.scannedAt > 0
-            diameter: 54
-            strokeWidth: 7
             segments: root.segments
-            centerValue: root.formatBytes(root.snapshot.totalBytes)
-            centerLabel: "cached"
+            title: "Used"
+            valueText: root.formatBytes(root.snapshot.totalBytes)
         }
 
         Text {
             Layout.fillWidth: true
             visible: root.snapshot.scannedAt <= 0
-            text: root.snapshot.error || "Open Cache to measure usage."
+            text: root.snapshot.scanning ? "Measuring cache…" : root.snapshot.error || "Measure cache usage when needed."
             color: Theme.textSecondary
             font.family: Design.fontText
-            font.pixelSize: Design.typeLabel
+            font.pixelSize: Design.typeData
             wrapMode: Text.Wrap
         }
 
         Text {
             Layout.fillWidth: true
             visible: root.snapshot.scannedAt > 0
-            text: (root.snapshot.posters?.count ?? 0) + " posters · " + (root.snapshot.optimized?.count ?? 0) + " optimized · " + (root.plan.protectedCount ?? 0) + " protected · " + root.formatBytes(root.plan.reclaimBytes) + " reclaimable"
+            text: (root.plan.protectedCount ?? 0) + " protected    " + root.formatBytes(root.plan.reclaimBytes) + " reclaimable"
             color: Theme.textSecondary
             font.family: Design.fontMono
-            font.pixelSize: Design.typeLabel
+            font.pixelSize: Design.typeData
             elide: Text.ElideRight
         }
 
         Text {
             Layout.fillWidth: true
             visible: root.snapshot.scannedAt > 0 && (root.cleanup.state ?? "idle") !== "idle"
-            text: root.cleanup.cleaning ? "Cleanup in progress" : (root.cleanup.deletedCount ?? 0) + " deleted · " + (root.cleanup.skippedCount ?? 0) + " skipped · " + root.formatBytes(root.cleanup.reclaimedBytes) + " reclaimed"
+            text: root.cleanup.cleaning ? "Cleaning cache" : (root.cleanup.deletedCount ?? 0) + " deleted    " + (root.cleanup.skippedCount ?? 0) + " skipped    " + root.formatBytes(root.cleanup.reclaimedBytes) + " reclaimed"
             color: Theme.textSecondary
             font.family: Design.fontText
-            font.pixelSize: Design.typeLabel
+            font.pixelSize: Design.typeData
             elide: Text.ElideRight
         }
+    }
+
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: 1
+        color: Theme.separatorQuiet
     }
 
     function formatBytes(value) {

@@ -61,7 +61,7 @@ HighlightableSurface {
             color: Theme.textPrimary
             elide: Text.ElideRight
             font.family: Design.fontText
-            font.pixelSize: 9
+            font.pixelSize: Design.typeLabel
             font.weight: Font.DemiBold
         }
 
@@ -71,7 +71,7 @@ HighlightableSurface {
             color: Theme.textSecondary
             elide: Text.ElideRight
             font.family: Design.fontText
-            font.pixelSize: 7
+            font.pixelSize: Design.typeLabel
         }
     }
 

@@ -78,7 +78,7 @@ SettingPage {
                 value: failed,
                 color: Theme.danger
             }
-        ];
+        ].filter(segment => segment.value > 0);
     }
 
     readonly property string observerMessage: {
@@ -109,22 +109,6 @@ SettingPage {
         if (record.suspended)
             return "Paused";
         return record.rendererState || "Unknown";
-    }
-
-    function stateColor(record) {
-        if (!record.path)
-            return Theme.textSecondary;
-        if (record.error || record.rendererState === "error")
-            return Theme.danger;
-        if (record.kind === "static")
-            return Theme.accent;
-        if (record.playbackActive)
-            return Theme.success;
-        if (record.decoderEvicted)
-            return Theme.textSecondary;
-        if (record.suspended)
-            return Theme.warning;
-        return record.error ? Theme.danger : Theme.textSecondary;
     }
 
     function refresh() {
@@ -183,17 +167,37 @@ SettingPage {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 8
+        spacing: Design.space16
 
         SettingsHeader {
             title: "Wallpaper"
         }
 
-        DonutChart {
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Design.space8
+
+            Text {
+                text: root.rows.length
+                color: Theme.textPrimary
+                font.family: Design.fontMono
+                font.pixelSize: Design.typeDisplay
+                font.weight: Font.DemiBold
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: root.rows.length === 1 ? "display" : "displays"
+                color: Theme.textSecondary
+                font.family: Design.fontText
+                font.pixelSize: Design.typeBody
+            }
+        }
+
+        SegmentedBarGraph {
             Layout.fillWidth: true
             segments: root.stateSegments
-            centerValue: root.rows.length
-            centerLabel: root.rows.length === 1 ? "display" : "displays"
+            title: "Render state"
         }
 
         Text {
@@ -202,17 +206,8 @@ SettingPage {
             text: root.observerMessage
             color: Theme.textSecondary
             font.family: Design.fontText
-            font.pixelSize: Design.typeLabel
+            font.pixelSize: Design.typeData
             wrapMode: Text.Wrap
-        }
-
-        Text {
-            Layout.fillWidth: true
-            text: "Displays"
-            color: Theme.textSecondary
-            font.family: Design.fontText
-            font.pixelSize: Design.typeLabel
-            font.weight: Font.Medium
         }
 
         ListView {
@@ -220,7 +215,7 @@ SettingPage {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            spacing: 6
+            spacing: Design.space4
             model: root.rows
             boundsBehavior: Flickable.StopAtBounds
 
@@ -253,7 +248,6 @@ SettingPage {
                 screenName: modelData.name
                 record: modelData.record
                 stateLabel: root.stateLabel(modelData.record)
-                stateColor: root.stateColor(modelData.record)
             }
         }
     }

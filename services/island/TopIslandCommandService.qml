@@ -10,6 +10,8 @@ Singleton {
 
     signal routeRequested(string screenName, string route, bool expanded)
     signal hideRequested(string screenName)
+    signal notificationGroupRequested(string screenName, string key)
+    signal notificationNoticeRequested(string screenName, string id)
 
     function resolve(screenName) {
         return IslandPresentationService.resolveScreenName(screenName);
@@ -26,6 +28,22 @@ Singleton {
 
     function openMedia(screenName, expanded) {
         return openRoute(screenName, "media", expanded);
+    }
+
+    function toggleNotificationGroup(screenName, key) {
+        const resolved = resolve(screenName);
+        if (!resolved || !key)
+            return false;
+        notificationGroupRequested(resolved, String(key));
+        return true;
+    }
+
+    function toggleNotificationNotice(screenName, id) {
+        const resolved = resolve(screenName);
+        if (!resolved || !id)
+            return false;
+        notificationNoticeRequested(resolved, String(id));
+        return true;
     }
 
     function hide(screenName) {

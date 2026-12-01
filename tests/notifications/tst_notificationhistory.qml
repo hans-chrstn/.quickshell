@@ -30,6 +30,11 @@ TestCase {
         compare(groups[0].items.length, 2);
         compare(groups[0].items[0].title, "Second");
         compare(groups[1].source, "Chat");
+        compare(groups[0].latestAtMs, 300);
+        compare(groups[1].latestAtMs, 200);
+        const remaining = History.removeGroup(entries, groups[0].key);
+        compare(remaining.length, 1);
+        compare(remaining[0].source, "Chat");
     }
 
     function test_replacementAndRetentionBounds() {
@@ -51,6 +56,7 @@ TestCase {
         const safe = History.lockSafe(entries);
         compare(safe[0].title, "New message");
         verify(!Object.prototype.hasOwnProperty.call(safe[0], "message"));
+        verify(!Object.prototype.hasOwnProperty.call(safe[0], "dedupeKey"));
         compare(History.remove(entries, "1").length, 0);
     }
 

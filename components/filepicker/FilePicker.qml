@@ -126,7 +126,7 @@ Item {
                 elide: Text.ElideMiddle
                 color: Theme.textPrimary
                 font.family: Design.fontMono
-                font.pixelSize: 10
+                font.pixelSize: Design.typeLabel
             }
 
             PickerButton {
@@ -142,10 +142,6 @@ Item {
             SmoothScrollBehavior {
                 target: entryList
             }
-            ScrollEdgeFeedback {
-                target: entryList
-            }
-
             ListView {
                 id: entryList
                 anchors.fill: parent
@@ -165,13 +161,22 @@ Item {
                     readonly property bool chosen: !fileIsDir && root.selected(path)
                     readonly property var media: root.wallpaperMode && !fileIsDir ? WallpaperProbeService.recordFor(path) : null
                     readonly property bool selectableMedia: !root.wallpaperMode || fileIsDir || (media?.state === "ready" ? WallpaperRenderSupportService.supported(media) : WallpaperCatalogService.isSupported(path))
+                    function activate() {
+                        if (fileIsDir)
+                            root.enter(path);
+                        else if (selectableMedia)
+                            root.toggle(path);
+                    }
                     width: Math.max(0, entryList.width - 10)
-                    height: 38
-                    radius: 10
-                    color: chosen ? Theme.tint(Theme.accent) : rowHover.hovered ? Theme.fillElevated : Theme.fillSubtle
-                    border.width: 1
-                    border.color: chosen ? Theme.accent : rowHover.hovered ? Theme.glassHighlight : Theme.separator
+                    height: root.wallpaperMode && !fileIsDir ? 60 : 40
+                    activeFocusOnTab: selectableMedia
+                    radius: Design.radiusControl
+                    color: chosen ? Theme.fillSelected : rowHover.hovered ? Theme.fillElevated : "transparent"
+                    border.width: activeFocus || chosen ? 1 : 0
+                    border.color: activeFocus ? Theme.focusRing : Theme.separatorStrong
                     opacity: selectableMedia ? 1 : 0.45
+                    Accessible.role: Accessible.Button
+                    Accessible.name: fileName + (fileIsDir ? ", folder" : chosen ? ", selected" : "")
 
                     Component.onCompleted: if (root.wallpaperMode && !fileIsDir)
                         WallpaperProbeService.enqueue(path)
@@ -183,15 +188,15 @@ Item {
                         spacing: 10
 
                         Item {
-                            Layout.preferredWidth: root.wallpaperMode && !entryRow.fileIsDir ? 34 : 17
-                            Layout.preferredHeight: root.wallpaperMode && !entryRow.fileIsDir ? 30 : 17
+                            Layout.preferredWidth: root.wallpaperMode && !entryRow.fileIsDir ? 52 : 17
+                            Layout.preferredHeight: root.wallpaperMode && !entryRow.fileIsDir ? 48 : 17
 
                             Image {
                                 anchors.fill: parent
                                 visible: root.wallpaperMode && !entryRow.fileIsDir && WallpaperCatalogService.isSupported(entryRow.path)
                                 source: visible ? LocalUrl.fromPath(entryRow.path) : ""
-                                sourceSize.width: 68
-                                sourceSize.height: 60
+                                sourceSize.width: 104
+                                sourceSize.height: 96
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                                 clip: true
@@ -217,7 +222,7 @@ Item {
                             elide: Text.ElideRight
                             color: Theme.textPrimary
                             font.family: Design.fontText
-                            font.pixelSize: 11
+                            font.pixelSize: root.wallpaperMode && !entryRow.fileIsDir ? Design.typeBody : Design.typeLabel
                         }
                         IslandGlyph {
                             visible: entryRow.fileIsDir
@@ -226,12 +231,12 @@ Item {
                             Layout.preferredWidth: 17
                             Layout.preferredHeight: 17
                         }
-                        Text {
+                        IslandGlyph {
                             visible: entryRow.chosen
-                            text: "✓"
-                            color: Theme.accent
-                            font.pixelSize: 12
-                            font.weight: Font.Bold
+                            name: "checkmark"
+                            glyphColor: Theme.accent
+                            Layout.preferredWidth: 17
+                            Layout.preferredHeight: 17
                         }
                     }
 
@@ -239,10 +244,14 @@ Item {
                         id: rowHover
                     }
                     TapHandler {
-                        onTapped: if (entryRow.fileIsDir)
-                            root.enter(entryRow.path)
-                        else if (entryRow.selectableMedia)
-                            root.toggle(entryRow.path)
+                        onTapped: entryRow.activate()
+                    }
+
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+                            entryRow.activate();
+                            event.accepted = true;
+                        }
                     }
                 }
 
@@ -252,7 +261,7 @@ Item {
                     text: root.directoryMode ? "No folders here" : "No files here"
                     color: Theme.textSecondary
                     font.family: Design.fontText
-                    font.pixelSize: 11
+                    font.pixelSize: Design.typeLabel
                 }
             }
         }
@@ -263,11 +272,11 @@ Item {
 
             Text {
                 Layout.fillWidth: true
-                text: root.errorText.length > 0 ? root.errorText : root.directoryMode ? "" : root.wallpaperMode ? root.selectedPaths.length > 0 ? "1 wallpaper selected" : "" : root.selectedPaths.length + " selected"
+                text: root.errorText.length > 0 ? root.errorText : root.directoryMode ? "" : root.wallpaperMode ? root.selectedPaths.length > 0 ? root.selectedPaths.length + (root.selectedPaths.length === 1 ? " wallpaper selected" : " wallpapers selected") : "" : root.selectedPaths.length + " selected"
                 color: root.errorText.length > 0 ? Theme.danger : Theme.textSecondary
                 elide: Text.ElideRight
                 font.family: Design.fontText
-                font.pixelSize: 9
+                font.pixelSize: Design.typeLabel
             }
             PickerButton {
                 label: "Cancel"

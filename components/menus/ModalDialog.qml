@@ -20,7 +20,7 @@ Dialog {
     transformOrigin: Item.Center
 
     background: Rectangle {
-        radius: 18
+        radius: Design.radiusGrouped
         color: Theme.alpha(Theme.surfaceRaised, 1)
         border.width: 1
         border.color: Theme.separatorStrong
@@ -36,7 +36,7 @@ Dialog {
             }
             NumberAnimation {
                 property: "scale"
-                from: 0.97
+                from: 0.95
                 to: 1
                 duration: Design.motionControlDuration
                 easing.type: Easing.BezierSpline

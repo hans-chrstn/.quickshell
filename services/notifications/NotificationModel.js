@@ -38,6 +38,7 @@ function normalize(input, nowMs, sequence) {
         title: title.length > 0 ? title : level === "error" ? "Something went wrong" : level === "warning" ? "Attention" : "Notice",
         message: message,
         source: boundedText(source.source, 64),
+        icon: boundedText(source.icon, 256),
         screenName: boundedText(source.screenName, 128),
         dedupeKey: boundedText(source.dedupeKey, 128),
         durationMs: Math.max(minimumDurationMs, Math.min(maximumDurationMs, Math.round(duration))),
