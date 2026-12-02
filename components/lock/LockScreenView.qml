@@ -37,8 +37,10 @@ FocusScope {
     readonly property string wallpaperPath: WallpaperAssignmentService.wallpaperForLockScreen(screenName)
     readonly property var safeGroups: {
         const history = NotificationService.history;
-        return LockPresentation.groups(NotificationHistory.lockSafe(history), NotificationHistory.maximumEntries, 4);
+        return LockPresentation.groups(NotificationHistory.lockSafe(history), NotificationHistory.maximumEntries, NotificationHistory.maximumEntries);
     }
+    readonly property string visibleExpandedLockGroupKey: previewNotificationsExpanded && safeGroups.length > 0 ? safeGroups[0].key : expandedLockGroupKey
+    readonly property var lockRows: LockPresentation.rows(safeGroups, visibleExpandedLockGroupKey)
 
     signal submitRequested(string password)
     signal cancelRequested
@@ -48,10 +50,14 @@ FocusScope {
 
     focus: interactive
 
-    onInteractiveChanged: if (interactive)
-        Qt.callLater(() => restoreInputFocus())
+    onInteractiveChanged: {
+        if (interactive)
+            Qt.callLater(() => restoreInputFocus());
+        else
+            passwordField.focus = false;
+    }
 
-    onPreviewNotificationIndexChanged: if (preview && previewNotificationIndex < safeGroups.length)
+    onPreviewNotificationIndexChanged: if (preview && previewNotificationIndex < lockRows.length)
         Qt.callLater(() => notificationList.positionViewAtIndex(previewNotificationIndex, ListView.Beginning))
 
     HoverHandler {
@@ -60,20 +66,22 @@ FocusScope {
             root.screenActivated(root.screenName)
     }
 
-    onBusyChanged: if (!busy && inputRevealed)
-        Qt.callLater(() => passwordField.forceActiveFocus())
+    onBusyChanged: if (!busy && inputRevealed && interactive)
+        Qt.callLater(() => restoreInputFocus())
 
     onAuthFailedChanged: {
         if (!authFailed)
             return;
         passwordRevealed = true;
         passwordField.text = "";
-        Qt.callLater(() => passwordField.forceActiveFocus());
+        Qt.callLater(() => restoreInputFocus());
         if (!Design.reducedMotion)
             errorShake.restart();
     }
 
     function restoreInputFocus() {
+        if (!interactive)
+            return;
         if (inputRevealed)
             passwordField.forceActiveFocus();
         else
@@ -86,10 +94,10 @@ FocusScope {
     }
 
     function notificationViewportHeight() {
-        const first = safeGroups.slice(0, 4);
+        const first = lockRows.slice(0, 6);
         if (first.length === 0)
             return 0;
-        return first.reduce((height, group) => height + Design.notificationRowHeight + (group.count > 1 || group.items.length > 1 ? Design.space12 : 0), 0) + (first.length - 1) * Design.space12;
+        return first.reduce((height, row) => height + (row.kind === "header" ? 44 : Design.notificationRowHeight + (row.kind === "group" && (row.group.count > 1 || row.group.items.length > 1) ? Design.space12 : 0)), 0) + (first.length - 1) * Design.space12;
     }
 
     Keys.onPressed: event => {
@@ -251,17 +259,24 @@ FocusScope {
 
     Item {
         id: lockNotifications
-        visible: root.interactive && root.safeGroups.length > 0
+        visible: root.interactive && root.lockRows.length > 0
         width: Math.min(Design.lockNotificationWidth, parent.width - Design.space24 * 2)
-        height: Math.max(0, Math.min(360, bottomControls.y - y - Design.space16, root.notificationViewportHeight()))
+        height: Math.max(0, Math.min(Design.lockNotificationMaxHeight, bottomControls.y - y - Design.space16, root.notificationViewportHeight()))
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.max(340, parent.height * 0.37)
         clip: true
 
+        Behavior on height {
+            enabled: !Design.reducedMotion
+            SpatialSpring {
+                phase: "morph"
+            }
+        }
+
         ListView {
             id: notificationList
             anchors.fill: parent
-            model: root.interactive ? root.safeGroups : []
+            model: root.interactive ? root.lockRows : []
             spacing: Design.space12
             boundsBehavior: Flickable.StopAtBounds
             reuseItems: true
@@ -269,19 +284,89 @@ FocusScope {
             clip: true
             ScrollBar.vertical: MinimalScrollBar {}
 
-            delegate: NotificationHistoryRow {
+            add: Transition {
+                NumberAnimation {
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: Design.motionStateDuration
+                    easing.type: Design.motionStandardEasing
+                }
+            }
+
+            displaced: Transition {
+                NumberAnimation {
+                    property: "y"
+                    duration: Design.motionTravelDuration
+                    easing.type: Design.motionSpatialEasing
+                }
+            }
+
+            delegate: Item {
+                id: noticeRow
                 required property var modelData
                 required property int index
                 width: notificationList.width - Design.space8
-                height: implicitHeight
-                group: modelData
-                lockSurface: true
-                groupExpanded: root.previewNotificationsExpanded && index === 0 || root.expandedLockGroupKey === group.key
-                onGroupRequested: key => {
-                    if (root.previewNotificationsExpanded)
-                        root.previewNotificationsExpanded = false;
-                    root.expandedLockGroupKey = root.expandedLockGroupKey === key ? "" : key;
-                    Qt.callLater(() => root.restoreInputFocus());
+                height: modelData.kind === "header" ? 44 : Design.notificationRowHeight + (modelData.kind === "group" && (modelData.group.count > 1 || modelData.group.items.length > 1) ? Design.space12 : 0)
+
+                Loader {
+                    anchors.fill: parent
+                    sourceComponent: noticeRow.modelData.kind === "header" ? headerRow : noticeRow.modelData.kind === "notice" ? singleNoticeRow : groupedNoticeRow
+                }
+
+                Component {
+                    id: groupedNoticeRow
+                    NotificationHistoryRow {
+                        group: noticeRow.modelData.group
+                        lockSurface: true
+                        onGroupRequested: key => {
+                            const wasExpanded = root.visibleExpandedLockGroupKey === key;
+                            root.previewNotificationsExpanded = false;
+                            root.expandedLockGroupKey = wasExpanded ? "" : key;
+                            Qt.callLater(() => root.restoreInputFocus());
+                        }
+                    }
+                }
+
+                Component {
+                    id: headerRow
+                    Item {
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: Design.space8
+                            anchors.right: collapseGroup.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: noticeRow.modelData.group.source
+                            color: Theme.textPrimary
+                            font.family: Design.fontText
+                            font.pixelSize: Design.typeBody
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+
+                        GlyphButton {
+                            id: collapseGroup
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            glyph: "chevronLeft"
+                            accessibleName: "Collapse " + noticeRow.modelData.group.source + " notifications"
+                            onActivated: {
+                                root.previewNotificationsExpanded = false;
+                                root.expandedLockGroupKey = "";
+                                Qt.callLater(() => root.restoreInputFocus());
+                            }
+                        }
+                    }
+                }
+
+                Component {
+                    id: singleNoticeRow
+                    NotificationCard {
+                        notice: noticeRow.modelData.notice
+                        lockSurface: true
+                        showSourceOnLock: false
+                        interactive: false
+                    }
                 }
             }
         }
@@ -368,7 +453,7 @@ FocusScope {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Design.space4
                     radius: height / 2
-                color: Theme.alpha(Theme.textPrimary, 0.32)
+                    color: Theme.alpha(Theme.textPrimary, 0.32)
 
                     Rectangle {
                         width: PlayerService.activePlayer?.lengthSupported && PlayerService.activePlayer.length > 0 ? parent.width * Math.max(0, Math.min(1, PlayerService.activePlayer.position / PlayerService.activePlayer.length)) : 0
@@ -508,67 +593,99 @@ FocusScope {
             visible: root.recoveryAvailable
             width: parent.width
             height: root.recoveryConfirm ? Design.lockConfirmationHeight : Design.minimumTouchTarget
+            clip: true
 
-            GlassCard {
-                anchors.fill: parent
-                visible: root.recoveryConfirm
-                cornerRadius: Design.radiusGrouped
+            Behavior on height {
+                enabled: !Design.reducedMotion
+                SpatialSpring {
+                    phase: "morph"
+                }
             }
 
-            Text {
-                visible: root.recoveryConfirm
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: Design.space16
-                text: "Sign out? Unsaved work will be lost."
-                color: Theme.textPrimary
-                horizontalAlignment: Text.AlignHCenter
-                font.family: Design.fontText
-                font.pixelSize: Design.typeBody
-            }
-
-            Row {
+            InteractionFrame {
+                width: 132
+                height: Design.minimumTouchTarget
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: root.recoveryConfirm ? Design.space8 : 0
-                spacing: Design.space16
+                opacity: root.recoveryConfirm ? 0 : 1
+                interactive: !root.recoveryConfirm
+                baseColor: "transparent"
+                onTriggered: root.recoveryConfirm = true
+                Accessible.name: "Sign out of the desktop"
 
-                Button {
-                    id: signOutToggle
-                    width: root.recoveryConfirm ? 112 : 128
-                    height: Design.minimumTouchTarget
-                    text: root.recoveryConfirm ? "Cancel" : "Sign out"
-                    Accessible.name: root.recoveryConfirm ? "Cancel sign out" : "Sign out of the desktop"
-                    onClicked: root.recoveryConfirm = !root.recoveryConfirm
-                    contentItem: Text {
-                        text: signOutToggle.text
-                        color: Theme.textSecondary
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        font.family: Design.fontText
-                        font.pixelSize: Design.typeData
+                Text {
+                    anchors.centerIn: parent
+                    text: "Sign out"
+                    color: Theme.textSecondary
+                    font.family: Design.fontText
+                    font.pixelSize: Design.typeData
+                }
+            }
+
+            Column {
+                width: parent.width
+                y: root.recoveryConfirm ? 0 : Design.space12
+                opacity: root.recoveryConfirm ? 1 : 0
+                enabled: root.recoveryConfirm
+                spacing: Design.space8
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Design.motionStateDuration
+                        easing.type: Design.motionStandardEasing
                     }
-                    background: Item {}
                 }
 
-                Button {
-                    id: confirmSignOut
-                    visible: root.recoveryConfirm
-                    width: 112
-                    height: Design.minimumTouchTarget
-                    text: "Sign out"
-                    Accessible.name: "Confirm sign out and close the desktop session"
-                    onClicked: root.signOutRequested()
-                    contentItem: Text {
-                        text: confirmSignOut.text
-                        color: Theme.danger
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        font.family: Design.fontText
-                        font.pixelSize: Design.typeBody
+                Behavior on y {
+                    NumberAnimation {
+                        duration: Design.motionTravelDuration
+                        easing.type: Design.motionStandardEasing
                     }
-                    background: Item {}
+                }
+
+                Text {
+                    width: parent.width
+                    text: "Sign out? Unsaved work will be lost."
+                    color: Theme.textPrimary
+                    horizontalAlignment: Text.AlignHCenter
+                    font.family: Design.fontText
+                    font.pixelSize: Design.typeBody
+                }
+
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: Design.space12
+
+                    InteractionFrame {
+                        width: 112
+                        height: Design.minimumTouchTarget
+                        baseColor: "transparent"
+                        onTriggered: root.recoveryConfirm = false
+                        Accessible.name: "Stay on lock screen"
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Stay"
+                            color: Theme.textSecondary
+                            font.family: Design.fontText
+                            font.pixelSize: Design.typeBody
+                        }
+                    }
+
+                    InteractionFrame {
+                        width: 112
+                        height: Design.minimumTouchTarget
+                        baseColor: "transparent"
+                        onTriggered: root.signOutRequested()
+                        Accessible.name: "Confirm sign out and close the desktop session"
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Sign out"
+                            color: Theme.danger
+                            font.family: Design.fontText
+                            font.pixelSize: Design.typeBody
+                        }
+                    }
                 }
             }
         }

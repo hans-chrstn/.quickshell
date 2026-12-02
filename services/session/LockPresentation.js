@@ -33,3 +33,30 @@ function groups(entries, maximumGroups = 3, maximumEntries = 4) {
     }
     return result;
 }
+
+function rows(groups, expandedKey) {
+    const result = [];
+    for (const group of Array.isArray(groups) ? groups : []) {
+        const stacked = group.count > 1 || group.items.length > 1;
+        if (stacked && group.key === expandedKey) {
+            result.push({
+                kind: "header",
+                key: group.key,
+                group: group
+            });
+            for (const notice of group.items)
+                result.push({
+                    kind: "notice",
+                    key: notice.id,
+                    notice: notice
+                });
+        } else {
+            result.push({
+                kind: "group",
+                key: group.key,
+                group: group
+            });
+        }
+    }
+    return result;
+}

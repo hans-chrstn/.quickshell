@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Services.Greetd
 import Quickshell.Wayland
 import qs.components
 import qs.components.lock
@@ -16,6 +15,14 @@ PanelWindow {
     readonly property bool interactive: GreeterService.activeScreenName === screenName
     readonly property string previewScreenName: Quickshell.env("QS_GREETER_PREVIEW_SCREEN") || ""
     property date now: new Date()
+    property bool entered: false
+    property bool sessionPickerOpen: false
+
+    Timer {
+        interval: 50
+        running: true
+        onTriggered: root.entered = true
+    }
 
     anchors.top: true
     anchors.bottom: true
@@ -27,20 +34,36 @@ PanelWindow {
     visible: !previewScreenName || screenName === previewScreenName
     WlrLayershell.keyboardFocus: interactive ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    onInteractiveChanged: if (interactive)
-        Qt.callLater(() => passwordField.forceActiveFocus())
+    onInteractiveChanged: {
+        if (interactive)
+            Qt.callLater(() => restoreInputFocus());
+        else
+            passwordField.focus = false;
+    }
+
+    function restoreInputFocus() {
+        if (!interactive || GreeterService.checking)
+            return;
+        if (usernameField.text.trim().length === 0)
+            usernameField.forceActiveFocus();
+        else
+            passwordField.forceActiveFocus();
+    }
 
     Connections {
         target: GreeterService
 
         function onCheckingChanged() {
             if (!GreeterService.checking && root.interactive)
-                Qt.callLater(() => passwordField.forceActiveFocus());
+                Qt.callLater(() => root.restoreInputFocus());
         }
 
         function onFailedChanged() {
-            if (GreeterService.failed && !Design.reducedMotion)
-                loginErrorShake.restart();
+            if (GreeterService.failed) {
+                Qt.callLater(() => root.restoreInputFocus());
+                if (!Design.reducedMotion)
+                    loginErrorShake.restart();
+            }
         }
     }
 
@@ -88,17 +111,51 @@ PanelWindow {
     }
 
     GlassCard {
+        id: loginCard
         visible: root.interactive
         width: Math.min(432, parent.width - Design.space24 * 2)
         height: content.implicitHeight + Design.space24 * 2
         anchors.centerIn: parent
         cornerRadius: Design.radiusPanel
+        opacity: root.entered ? 1 : 0
+        scale: root.entered ? 1 : 0.96
+        transform: Translate {
+            y: root.entered ? 0 : Design.space20
+
+            Behavior on y {
+                enabled: !Design.reducedMotion
+                SpatialSpring {
+                    phase: "enter"
+                }
+            }
+        }
+
+        Behavior on height {
+            enabled: !Design.reducedMotion
+            SpatialSpring {
+                phase: "morph"
+            }
+        }
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Design.motionStateDuration
+                easing.type: Design.motionStandardEasing
+            }
+        }
+
+        Behavior on scale {
+            NumberAnimation {
+                duration: Design.motionTravelDuration
+                easing.type: Design.motionStandardEasing
+            }
+        }
 
         ColumnLayout {
             id: content
             anchors.fill: parent
             anchors.margins: Design.space24
-            spacing: Design.space12
+            spacing: Design.space16
 
             Text {
                 Layout.fillWidth: true
@@ -112,18 +169,29 @@ PanelWindow {
             TextField {
                 id: usernameField
                 Layout.fillWidth: true
-                Layout.preferredHeight: 44
-                enabled: Greetd.state === GreetdState.Inactive
+                Layout.preferredHeight: 48
+                enabled: GreeterService.usernameEditable
                 text: GreeterService.username
                 placeholderText: "Username"
                 color: Theme.textPrimary
                 placeholderTextColor: Theme.textSecondary
                 font.family: Design.fontText
                 font.pixelSize: Design.typeBody
-                background: Rectangle {
-                    radius: Design.radiusControl
-                    color: Theme.fillSubtle
-                    border.color: usernameField.activeFocus ? Theme.focusRing : Theme.separator
+                leftPadding: Design.space4
+                background: Item {
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 1
+                        color: usernameField.activeFocus ? Theme.focusRing : Theme.separatorStrong
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Design.motionControlDuration
+                            }
+                        }
+                    }
                 }
                 onTextEdited: GreeterService.username = text
                 onAccepted: passwordField.forceActiveFocus()
@@ -132,7 +200,7 @@ PanelWindow {
             TextField {
                 id: passwordField
                 Layout.fillWidth: true
-                Layout.preferredHeight: 44
+                Layout.preferredHeight: 48
                 enabled: !GreeterService.checking
                 placeholderText: GreeterService.requiresResponse ? GreeterService.message : "Password"
                 echoMode: GreeterService.responseVisible ? TextInput.Normal : TextInput.Password
@@ -141,10 +209,21 @@ PanelWindow {
                 placeholderTextColor: Theme.textSecondary
                 font.family: Design.fontText
                 font.pixelSize: Design.typeBody
-                background: Rectangle {
-                    radius: Design.radiusControl
-                    color: Theme.fillSubtle
-                    border.color: GreeterService.failed ? Theme.danger : passwordField.activeFocus ? Theme.focusRing : Theme.separator
+                leftPadding: Design.space4
+                background: Item {
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: GreeterService.failed || passwordField.activeFocus ? 2 : 1
+                        color: GreeterService.failed ? Theme.danger : passwordField.activeFocus ? Theme.focusRing : Theme.separatorStrong
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Design.motionControlDuration
+                            }
+                        }
+                    }
                 }
                 transform: Translate {
                     id: loginNudge
@@ -160,64 +239,196 @@ PanelWindow {
                 targetItem: loginNudge
             }
 
-            RowLayout {
+            InteractionFrame {
                 Layout.fillWidth: true
-                spacing: Design.space8
+                Layout.preferredHeight: 54
+                baseColor: "transparent"
+                activationEnabled: !GreeterService.checking && !GreeterService.requiresResponse
+                onTriggered: root.sessionPickerOpen = !root.sessionPickerOpen
+                Accessible.name: "Choose session, current: " + (GreeterService.selectedSession?.name || "Custom command")
 
-                Text {
-                    Layout.fillWidth: true
-                    text: GreeterService.selectedSession?.name || "Session"
-                    color: Theme.textSecondary
-                    font.family: Design.fontText
-                    font.pixelSize: Design.typeBody
+                Column {
+                    anchors.left: parent.left
+                    anchors.leftMargin: Design.space4
+                    anchors.right: sessionChevron.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Design.space4
+
+                    Text {
+                        width: parent.width
+                        text: GreeterService.selectedSession?.name || "Custom command"
+                        color: Theme.textPrimary
+                        font.family: Design.fontText
+                        font.pixelSize: Design.typeBody
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+
+                    Text {
+                        width: parent.width
+                        visible: GreeterService.selectedSessionId !== "custom" && GreeterService.selectedCommandPreview.length > 0 && GreeterService.selectedCommandPreview !== GreeterService.selectedSession?.name
+                        text: GreeterService.selectedCommandPreview
+                        color: Theme.textSecondary
+                        font.family: Design.fontMono
+                        font.pixelSize: Design.typeData
+                        elide: Text.ElideMiddle
+                    }
                 }
 
-                GlyphButton {
-                    glyph: "chevronRight"
-                    rotation: sessionList.visible ? -90 : 90
-                    accessibleName: "Choose session"
-                    enabled: GreeterService.sessions.length > 1
-                    onActivated: sessionList.visible = !sessionList.visible
+                IslandGlyph {
+                    id: sessionChevron
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 17
+                    height: 17
+                    name: "chevronRight"
+                    rotation: root.sessionPickerOpen ? -90 : 90
+                    glyphColor: Theme.textSecondary
+
+                    Behavior on rotation {
+                        NumberAnimation {
+                            duration: Design.motionControlDuration
+                            easing.type: Design.motionStandardEasing
+                        }
+                    }
                 }
             }
 
-            ColumnLayout {
-                id: sessionList
+            Item {
+                id: sessionListReveal
                 Layout.fillWidth: true
-                visible: false
-                spacing: Design.space4
+                property real revealExtent: root.sessionPickerOpen ? (GreeterService.sessions.length + 1) * 48 : 0
+                Layout.preferredHeight: revealExtent
+                visible: revealExtent > 0.5
+                clip: true
 
-                Repeater {
-                    model: GreeterService.sessions
-                    delegate: Rectangle {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 36
-                        radius: Design.radiusControl
-                        color: modelData.id === GreeterService.selectedSessionId ? Theme.interactionSelected : choiceHover.hovered ? Theme.interactionHover : "transparent"
+                Behavior on revealExtent {
+                    enabled: !Design.reducedMotion
+                    SpatialSpring {
+                        phase: "morph"
+                    }
+                }
+
+                Column {
+                    width: parent.width
+                    opacity: root.sessionPickerOpen ? 1 : 0
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: Design.motionStateDuration
+                            easing.type: Design.motionStandardEasing
+                        }
+                    }
+
+                    Repeater {
+                        model: GreeterService.sessions
+
+                        InteractionFrame {
+                            required property var modelData
+                            width: sessionListReveal.width
+                            height: 48
+                            selected: modelData.id === GreeterService.selectedSessionId
+                            baseColor: "transparent"
+                            onTriggered: {
+                                GreeterService.chooseSession(modelData.id);
+                                root.sessionPickerOpen = false;
+                                passwordField.forceActiveFocus();
+                            }
+                            Accessible.name: "Use " + modelData.name + " session"
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left
+                                anchors.leftMargin: Design.space12
+                                text: modelData.name
+                                color: Theme.textPrimary
+                                font.family: Design.fontText
+                                font.pixelSize: Design.typeBody
+                            }
+                        }
+                    }
+
+                    InteractionFrame {
+                        width: sessionListReveal.width
+                        height: 48
+                        selected: GreeterService.selectedSessionId === "custom"
+                        baseColor: "transparent"
+                        onTriggered: {
+                            GreeterService.chooseSession("custom");
+                            root.sessionPickerOpen = false;
+                            commandField.forceActiveFocus();
+                        }
+                        Accessible.name: "Use custom session command"
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.left: parent.left
                             anchors.leftMargin: Design.space12
-                            text: modelData.name
+                            text: "Custom command"
                             color: Theme.textPrimary
                             font.family: Design.fontText
                             font.pixelSize: Design.typeBody
                         }
+                    }
+                }
+            }
 
-                        HoverHandler {
-                            id: choiceHover
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: {
-                                GreeterService.chooseSession(parent.modelData.id);
-                                sessionList.visible = false;
-                                passwordField.forceActiveFocus();
+            Item {
+                id: customCommandReveal
+                property real revealExtent: GreeterService.selectedSessionId === "custom" ? GreeterService.customCommandText.length > 0 && GreeterService.customCommandResult.error ? 72 : 52 : 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: revealExtent
+                visible: revealExtent > 0.5
+                clip: true
+
+                Behavior on revealExtent {
+                    enabled: !Design.reducedMotion
+                    SpatialSpring {
+                        phase: "morph"
+                    }
+                }
+
+                TextField {
+                    id: commandField
+                    width: parent.width
+                    height: 48
+                    enabled: GreeterService.selectedSessionId === "custom" && !GreeterService.checking && !GreeterService.requiresResponse
+                    text: GreeterService.customCommandText
+                    maximumLength: 2048
+                    placeholderText: "Command and arguments"
+                    color: Theme.textPrimary
+                    placeholderTextColor: Theme.textSecondary
+                    font.family: Design.fontMono
+                    font.pixelSize: Design.typeData
+                    leftPadding: Design.space4
+                    background: Item {
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: commandField.activeFocus ? Theme.focusRing : Theme.separatorStrong
+
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: Design.motionControlDuration
+                                }
                             }
                         }
                     }
+                    onTextEdited: GreeterService.setCustomCommand(text)
+                    onAccepted: passwordField.forceActiveFocus()
+                }
+
+                Text {
+                    visible: GreeterService.customCommandText.length > 0 && GreeterService.customCommandResult.error.length > 0
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    y: 52
+                    text: GreeterService.customCommandResult.error
+                    color: Theme.danger
+                    font.family: Design.fontText
+                    font.pixelSize: Design.typeData
                 }
             }
 
@@ -260,7 +471,7 @@ PanelWindow {
                     visible: !GreeterService.checking
                     glyph: "chevronRight"
                     accessibleName: "Sign in"
-                    enabled: GreeterService.available && GreeterService.sessions.length > 0 && usernameField.text.length > 0 && passwordField.text.length > 0
+                    enabled: GreeterService.available && GreeterService.selectedSession !== null && usernameField.text.length > 0 && passwordField.text.length > 0
                     primary: true
                     onActivated: {
                         if (GreeterService.submit(usernameField.text, passwordField.text))

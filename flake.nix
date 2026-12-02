@@ -87,7 +87,21 @@
         rec {
           config = pkgs.stdenv.mkDerivation {
             name = "quickshell-config";
-            src = ./.;
+            src = pkgs.lib.fileset.toSource {
+              root = ./.;
+              fileset = pkgs.lib.fileset.unions [
+                ./shell.qml
+                ./greeter.qml
+                ./components
+                ./controlcenter
+                ./core
+                ./editor
+                ./island
+                ./modules
+                ./panels
+                ./services
+              ];
+            };
             installPhase = ''
               mkdir -p $out
               cp -r * $out/
@@ -357,7 +371,7 @@
               settings = {
                 terminal.vt = 1;
                 default_session = {
-                  command = "${pkgs.dbus}/bin/dbus-run-session ${pkgs.labwc}/bin/labwc -S \"${cfg.package}/bin/quickshell --path ${cfg.configPackage}/greeter.qml\"";
+                  command = "${pkgs.coreutils}/bin/env QS_GREETER_SESSION_FILE=${sessionFile} ${pkgs.dbus}/bin/dbus-run-session ${pkgs.labwc}/bin/labwc -S \"${cfg.package}/bin/quickshell --path ${cfg.configPackage}/greeter.qml\"";
                   user = "greeter";
                 };
               };

@@ -77,4 +77,23 @@ TestCase {
         compare(result[0].source, "Notification");
         compare(result[0].entries[0].title, "Notification");
     }
+
+    function test_expandedRowsKeepAllTitlesVirtualizableAndPrivate() {
+        const entries = [];
+        for (let index = 0; index < 120; ++index)
+            entries.push({
+                id: String(index),
+                source: "Mail",
+                title: "Title " + index,
+                body: "secret"
+            });
+        const groups = LockPresentation.groups(entries, 120, 120);
+        const collapsed = LockPresentation.rows(groups, "");
+        const expanded = LockPresentation.rows(groups, groups[0].key);
+        compare(collapsed.length, 1);
+        compare(expanded.length, 121);
+        compare(expanded[0].kind, "header");
+        compare(expanded[120].notice.title, "Title 119");
+        verify(!JSON.stringify(expanded).includes("secret"));
+    }
 }

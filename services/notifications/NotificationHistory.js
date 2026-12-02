@@ -10,6 +10,8 @@ function sanitize(entry, nowMs) {
     const title = String(entry.title || "").slice(0, 80);
     const createdAtMs = Number(entry.createdAtMs);
     const latestAtMs = Number(entry.latestAtMs ?? createdAtMs);
+    const icon = String(entry.icon || "").slice(0, 256);
+    const temporaryIcon = icon.startsWith("image://icon//tmp/") || icon.startsWith("file:///tmp/") || icon.startsWith("/tmp/");
     if (!id || !title || !Number.isFinite(createdAtMs) || !Number.isFinite(latestAtMs) || latestAtMs < nowMs - maximumAgeMs || latestAtMs > nowMs + 60000)
         return null;
     return {
@@ -17,7 +19,7 @@ function sanitize(entry, nowMs) {
         title: title,
         message: String(entry.message || "").slice(0, 360),
         source: String(entry.source || "").slice(0, 64),
-        icon: String(entry.icon || "").slice(0, 256),
+        icon: temporaryIcon ? "" : icon,
         dedupeKey: String(entry.dedupeKey || "").slice(0, 128),
         severity: ["info", "success", "warning", "error"].includes(entry.severity) ? entry.severity : "info",
         screenName: String(entry.screenName || "").slice(0, 128),

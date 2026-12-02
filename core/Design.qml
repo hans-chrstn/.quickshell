@@ -127,6 +127,7 @@ Singleton {
     readonly property int osdHoldDuration: 3000
     readonly property int osdRetireDuration: 520
     readonly property int lockNotificationWidth: 440
+    readonly property int lockNotificationMaxHeight: 520
     readonly property int lockDockWidth: 400
     readonly property int lockMediaHeight: 96
     readonly property int lockCredentialHeight: 56

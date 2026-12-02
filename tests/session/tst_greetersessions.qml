@@ -58,4 +58,26 @@ TestCase {
         compare(Model.savedChoice('{"username":"jin","sessionId":"removed","command":["bad"]}', allowed).sessionId, "one");
         compare(Model.savedChoice("invalid", allowed).username, "");
     }
+
+    function test_customCommandRoundTripAfterSuccessfulLaunch() {
+        const parsed = Model.parseCommand('dbus-run-session "/nix/store/example/Hyprland" --config "my config"');
+        compare(parsed.error, "");
+        compare(parsed.command.length, 4);
+        compare(parsed.command[3], "my config");
+        const saved = Model.savedChoice(JSON.stringify({
+            username: "jin",
+            sessionId: "custom",
+            command: parsed.command
+        }), fallback);
+        compare(saved.sessionId, "custom");
+        compare(Model.parseCommand(saved.customCommandText).command[3], "my config");
+        compare(Model.savedChoice('{"sessionId":"custom","command":[""]}', fallback).sessionId, "desktop");
+    }
+
+    function test_customCommandRejectsMalformedInput() {
+        compare(Model.parseCommand('Hyprland "unfinished').command.length, 0);
+        compare(Model.parseCommand("Hyprland\\").command.length, 0);
+        compare(Model.parseCommand("Hyprland\nother").command.length, 0);
+        compare(Model.parseCommand(" ").command.length, 0);
+    }
 }

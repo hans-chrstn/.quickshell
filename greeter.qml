@@ -14,23 +14,15 @@ ShellRoot {
         target: "quickshell-greeter"
 
         function status(): string {
-            return JSON.stringify({
-                available: GreeterService.available,
-                activeScreenName: GreeterService.activeScreenName,
-                selectedSessionId: GreeterService.selectedSessionId,
-                sessions: GreeterService.sessions.map(item => ({
-                            id: item.id,
-                            name: item.name
-                        })),
-                checking: GreeterService.checking,
-                requiresResponse: GreeterService.requiresResponse,
-                failed: GreeterService.failed,
-                message: GreeterService.message
-            });
+            return JSON.stringify(GreeterService.snapshot());
         }
 
         function selectSession(id: string): bool {
             return GreeterService.chooseSession(id);
+        }
+
+        function setCustomCommand(command: string): bool {
+            return GreeterService.setCustomCommand(command);
         }
 
         function previewState(state: string): bool {

@@ -9,14 +9,15 @@ import "GreeterSessions.js" as GreeterSessions
 Singleton {
     id: root
 
+    property var authBackend: Greetd
     property string activeScreenName: Quickshell.env("QS_GREETER_PREVIEW_SCREEN") || Quickshell.screens[0]?.name || ""
     property string username: ""
-    property string selectedSessionId: sessions[0]?.id || ""
-    property var sessions: Greetd.available ? [] : [
+    property string selectedSessionId: sessions[0]?.id || "custom"
+    property var sessions: authBackend.available ? [] : [
         {
             id: "hyprland",
             name: "Hyprland",
-            command: ["Hyprland"]
+            command: ["start-hyprland"]
         }
     ]
     property string message: ""
@@ -25,9 +26,58 @@ Singleton {
     property bool requiresResponse: false
     property bool responseVisible: false
     property string pendingResponse: ""
+    property var pendingLaunchChoice: null
     property string savedSessionText: ""
-    readonly property bool available: Greetd.available
-    readonly property var selectedSession: sessions.find(item => item.id === selectedSessionId) || sessions[0]
+    property string customCommandText: ""
+    property bool cancelling: false
+    property var authEvents: []
+    readonly property bool available: authBackend.available
+    readonly property bool usernameEditable: authBackend.state === GreetdState.Inactive && !checking
+    readonly property var customCommandResult: GreeterSessions.parseCommand(customCommandText)
+    readonly property var selectedSession: selectedSessionId === "custom" ? customCommandResult.error ? null : {
+        id: "custom",
+        name: "Custom command",
+        command: customCommandResult.command
+    } : sessions.find(item => item.id === selectedSessionId) || null
+    readonly property string selectedCommandPreview: selectedSessionId === "custom" ? customCommandText : GreeterSessions.commandPreview(selectedSession?.command)
+
+    Component.onCompleted: {
+        if (!available && !Quickshell.env("QS_GREETER_PREVIEW_SCREEN")) {
+            message = "Login service unavailable";
+            failed = true;
+        } else if (available && !sessionCatalog.path && !selectedSession) {
+            message = "Enter a session command";
+        }
+    }
+
+    function recordAuth(stage) {
+        const next = authEvents.slice(-11);
+        next.push({
+            stage: stage,
+            atMs: Date.now(),
+            backendState: authBackend.state
+        });
+        authEvents = next;
+    }
+
+    function snapshot() {
+        return {
+            available: available,
+            activeScreenName: activeScreenName,
+            selectedSessionId: selectedSessionId,
+            customCommandValid: customCommandResult.error.length === 0,
+            sessions: sessions.map(item => ({
+                        id: item.id,
+                        name: item.name
+                    })),
+            backendState: authBackend.state,
+            checking: checking,
+            requiresResponse: requiresResponse,
+            failed: failed,
+            message: message,
+            authEvents: authEvents.slice()
+        };
+    }
 
     function selectScreen(name) {
         if (name)
@@ -35,44 +85,93 @@ Singleton {
     }
 
     function chooseSession(id) {
+        if (id === "custom") {
+            selectedSessionId = "custom";
+            if (selectedSession)
+                selectionSave.restart();
+            return true;
+        }
         const choice = sessions.find(item => item.id === id);
         if (!choice)
             return false;
         selectedSessionId = choice.id;
+        selectionSave.restart();
         return true;
     }
 
+    function setCustomCommand(text) {
+        const next = String(text || "");
+        if (next.length > 2048 || /[\x00-\x1f]/.test(next))
+            return false;
+        customCommandText = next;
+        if (selectedSessionId === "custom" && selectedSession)
+            selectionSave.restart();
+        return true;
+    }
+
+    function saveSelection(choice) {
+        if (!choice)
+            return;
+        sessionState.setText(JSON.stringify({
+            username: username,
+            sessionId: choice.id,
+            command: choice.command
+        }));
+    }
+
     function submit(user, response) {
-        if (!available || sessions.length === 0 || checking || !String(user || "").trim() || !String(response || ""))
+        if (!available || checking || !String(user || "").trim() || !String(response || ""))
+            return false;
+        const choice = selectedSession;
+        if (!choice) {
+            message = selectedSessionId === "custom" ? customCommandResult.error : "Choose a session";
+            failed = true;
+            return false;
+        }
+        if (requiresResponse && authBackend.state !== GreetdState.Authenticating) {
+            requiresResponse = false;
+            pendingResponse = "";
+            failed = true;
+            message = "Login was interrupted. Try again.";
+            recordAuth("stale-prompt");
+            return false;
+        }
+        if (!requiresResponse && authBackend.state !== GreetdState.Inactive)
             return false;
         username = String(user).trim();
+        pendingLaunchChoice = {
+            id: choice.id,
+            command: choice.command.slice()
+        };
         message = "";
         failed = false;
         checking = true;
         checkTimeout.restart();
         if (requiresResponse) {
             requiresResponse = false;
-            Greetd.respond(String(response));
-        } else if (Greetd.state === GreetdState.Inactive) {
+            recordAuth("additional-response");
+            authBackend.respond(String(response));
+        } else if (authBackend.state === GreetdState.Inactive) {
             pendingResponse = String(response);
-            Greetd.createSession(username);
-        } else {
-            checking = false;
-            checkTimeout.stop();
-            return false;
+            authBackend.createSession(username);
+            recordAuth("started");
         }
         return true;
     }
 
     function cancel() {
-        if (Greetd.state !== GreetdState.Inactive)
-            Greetd.cancelSession();
+        cancelling = true;
+        if (authBackend.state !== GreetdState.Inactive)
+            authBackend.cancelSession();
+        cancelling = false;
         pendingResponse = "";
+        pendingLaunchChoice = null;
         checking = false;
         checkTimeout.stop();
         requiresResponse = false;
         message = "Check cancelled. Try again.";
         failed = false;
+        recordAuth("cancelled");
     }
 
     function previewState(state) {
@@ -85,6 +184,7 @@ Singleton {
             checkTimeout.restart();
         else
             checkTimeout.stop();
+        recordAuth("preview-" + state);
         return true;
     }
 
@@ -94,16 +194,18 @@ Singleton {
         printErrors: false
         onLoaded: {
             root.sessions = GreeterSessions.fromCatalog(text(), root.sessions);
-            root.selectedSessionId = GreeterSessions.savedChoice(root.savedSessionText, root.sessions).sessionId;
+            const saved = GreeterSessions.savedChoice(root.savedSessionText, root.sessions);
+            root.selectedSessionId = saved.sessionId;
+            root.customCommandText = saved.customCommandText;
             if (root.sessions.length === 0) {
-                root.message = "No login sessions are available";
-                root.failed = true;
+                root.message = "Enter a session command";
+                root.failed = false;
             }
         }
         onLoadFailed: {
             if (root.available) {
-                root.message = "Login sessions could not be loaded";
-                root.failed = true;
+                root.message = "Session list unavailable. Enter a command.";
+                root.failed = false;
             }
         }
     }
@@ -118,13 +220,28 @@ Singleton {
             const saved = GreeterSessions.savedChoice(root.savedSessionText, root.sessions);
             root.username = saved.username;
             root.selectedSessionId = saved.sessionId;
+            root.customCommandText = saved.customCommandText;
         }
     }
 
     Connections {
-        target: Greetd
+        target: root.authBackend
+
+        function onStateChanged() {
+            if (root.authBackend.state !== GreetdState.Inactive || root.cancelling || !root.checking && !root.requiresResponse)
+                return;
+            root.pendingResponse = "";
+            root.pendingLaunchChoice = null;
+            root.checking = false;
+            root.requiresResponse = false;
+            checkTimeout.stop();
+            root.failed = true;
+            root.message = "Login was interrupted. Try again.";
+            root.recordAuth("backend-inactive");
+        }
 
         function onAuthMessage(prompt, error, responseRequired, echoResponse) {
+            root.recordAuth(responseRequired ? "prompt" : error ? "auth-message-error" : "auth-message");
             if (error) {
                 root.message = prompt;
                 root.failed = true;
@@ -134,7 +251,8 @@ Singleton {
             if (root.pendingResponse) {
                 const response = root.pendingResponse;
                 root.pendingResponse = "";
-                Greetd.respond(response);
+                root.authBackend.respond(response);
+                root.recordAuth("response-sent");
                 return;
             }
             root.checking = false;
@@ -142,10 +260,14 @@ Singleton {
             root.requiresResponse = true;
             root.responseVisible = echoResponse;
             root.message = prompt || "Enter your response";
+            root.failed = false;
+            root.recordAuth("more-response-needed");
         }
 
         function onAuthFailure(reason) {
+            root.recordAuth("auth-failed");
             root.pendingResponse = "";
+            root.pendingLaunchChoice = null;
             root.checking = false;
             checkTimeout.stop();
             root.requiresResponse = false;
@@ -154,7 +276,8 @@ Singleton {
         }
 
         function onReadyToLaunch() {
-            const choice = root.selectedSession;
+            root.recordAuth("ready-to-launch");
+            const choice = root.pendingLaunchChoice;
             if (!choice || !Array.isArray(choice.command) || choice.command.length === 0) {
                 root.cancel();
                 root.message = "Choose a session";
@@ -163,21 +286,25 @@ Singleton {
             }
             root.checking = true;
             checkTimeout.restart();
-            Greetd.launch(choice.command);
+            root.authBackend.launch(choice.command);
         }
 
         function onLaunched() {
+            root.recordAuth("launched");
             checkTimeout.stop();
             root.checking = false;
-            sessionState.setText(JSON.stringify({
-                username: root.username,
-                sessionId: root.selectedSession.id,
-                command: root.selectedSession.command
-            }));
+            const choice = root.pendingLaunchChoice;
+            if (!choice)
+                return;
+            selectionSave.stop();
+            root.saveSelection(choice);
+            root.pendingLaunchChoice = null;
         }
 
         function onError(reason) {
+            root.recordAuth("backend-error");
             root.pendingResponse = "";
+            root.pendingLaunchChoice = null;
             root.checking = false;
             checkTimeout.stop();
             root.requiresResponse = false;
@@ -187,9 +314,16 @@ Singleton {
     }
 
     Timer {
+        id: selectionSave
+        interval: 500
+        onTriggered: root.saveSelection(root.selectedSession)
+    }
+
+    Timer {
         id: checkTimeout
         interval: 15000
         onTriggered: {
+            root.recordAuth("timed-out");
             root.cancel();
             root.message = "Login timed out. Try again.";
             root.failed = true;

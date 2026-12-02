@@ -71,4 +71,13 @@ TestCase {
         ];
         compare(History.merge(invalid, [], History.maximumAgeMs + 100).length, 0);
     }
+
+    function test_temporaryIconsDoNotPersist() {
+        const entry = notice("temporary", "Editor", "Saved", 100);
+        entry.icon = "image://icon//tmp/preview.png";
+        const saved = History.merge([entry], [], 100);
+        compare(saved.length, 1);
+        compare(saved[0].icon, "");
+        compare(saved[0].source, "Editor");
+    }
 }

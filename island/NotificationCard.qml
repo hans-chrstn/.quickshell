@@ -14,6 +14,7 @@ Item {
     property bool showSourceOnLock: true
     property bool interactive: true
     readonly property bool hasBody: !lockSurface && String(notice?.message || "").length > 0
+    readonly property bool showLockSource: lockSurface && showSourceOnLock && String(notice?.source || "") !== String(notice?.title || "")
 
     signal activated
     signal removeRequested
@@ -45,41 +46,21 @@ Item {
         iconSize: 32
     }
 
-    Rectangle {
-        visible: !root.notice.icon
-        x: Design.space12
-        anchors.verticalCenter: parent.verticalCenter
-        width: 32
-        height: 32
-        radius: Design.space8
-        color: root.lockSurface ? Theme.notificationLockBack : Theme.fillElevated
-        border.color: root.lockSurface ? Theme.notificationLockStroke : Theme.separatorQuiet
-    }
-
-    Rectangle {
+    Text {
         visible: root.stacked && root.count > 1
-        z: 2
-        x: Design.space12 + 23
-        y: Design.space8
-        width: Math.max(19, badgeText.implicitWidth + 8)
-        height: 19
-        radius: 10
-        color: root.lockSurface ? Theme.notificationLockSurface : Theme.envelopeOpaque
-        border.color: Theme.separatorStrong
-
-        Text {
-            id: badgeText
-            anchors.centerIn: parent
-            text: root.count
-            color: Theme.textPrimary
-            font.family: Design.fontMono
-            font.pixelSize: Design.typeLabel
-            font.weight: Font.DemiBold
-        }
+        anchors.right: parent.right
+        anchors.rightMargin: Design.space12
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Design.space8
+        text: root.count
+        color: Theme.textSecondary
+        font.family: Design.fontMono
+        font.pixelSize: Design.typeData
+        font.weight: Font.DemiBold
     }
 
     Text {
-        visible: root.lockSurface && root.showSourceOnLock
+        visible: root.showLockSource
         x: 58
         y: Design.space12
         width: parent.width - x - 86
@@ -94,7 +75,7 @@ Item {
     Text {
         id: titleText
         x: 58
-        y: root.lockSurface && root.showSourceOnLock ? 33 : root.hasBody ? Design.space12 : (root.height - height) / 2
+        y: root.showLockSource ? 33 : root.hasBody ? Design.space12 : (root.height - height) / 2
         width: parent.width - x - (root.expandedLayout && !root.stacked ? 92 : 72)
         text: root.notice.title
         color: Theme.textPrimary
