@@ -163,6 +163,38 @@ Singleton {
         return EasyEffectsService.loadPreset(pipeline, preset);
     }
 
+    function queryEffectsPlugin(id) {
+        return EasyEffectsService.queryPlugin(id);
+    }
+
+    function setEffectsPluginProperty(id, propertyName, value) {
+        return EasyEffectsService.setPluginProperty(id, propertyName, value);
+    }
+
+    function setEffectsSwitch(name, enabled) {
+        return EasyEffectsService.setSwitch(name, enabled);
+    }
+
+    function addEffectsPlugin(pipeline, effect) {
+        return EasyEffectsService.addEffect(pipeline, effect);
+    }
+
+    function removeEffectsPlugin(pipeline, instance) {
+        return EasyEffectsService.removeEffect(pipeline, instance);
+    }
+
+    function moveEffectsPlugin(pipeline, instance, position) {
+        return EasyEffectsService.moveEffect(pipeline, instance, position);
+    }
+
+    function addEffectsExclusion(pipeline, name) {
+        return EasyEffectsService.addExclusion(pipeline, name);
+    }
+
+    function removeEffectsExclusion(pipeline, name) {
+        return EasyEffectsService.removeExclusion(pipeline, name);
+    }
+
     function effectsStatus() {
         return EasyEffectsService.snapshot();
     }

@@ -29,6 +29,8 @@ Item {
             return Qt.resolvedUrl("IslandStylePage.qml");
         case "motion":
             return Qt.resolvedUrl("MotionSettingsPage.qml");
+        case "music_sources":
+            return Qt.resolvedUrl("MusicSourcesPage.qml");
         case "behavior":
             return Qt.resolvedUrl("BehaviorSettingsPage.qml");
         case "analytics_lifecycle":

@@ -1,0 +1,20 @@
+--- a/src/local_server.cpp
++++ b/src/local_server.cpp
+@@ -34,6 +34,7 @@
+ #include "db_manager.hpp"
+ #include "pipeline_type.hpp"
+ #include "presets_manager.hpp"
++#include "quickshell_control.hpp"
+ #include "tags_local_server.hpp"
+ #include "tags_plugin_name.hpp"
+ #include "util.hpp"
+@@ -99,3 +99,9 @@
++    if (std::strncmp(buf, "qs_", 3) == 0) {
++      const auto response = quickshell_control::response(QString::fromUtf8(buf).trimmed()) + u'\n';
++      socket->write(response.toUtf8());
++      continue;
++    }
++
+     if (std::strcmp(buf, tags::local_server::quit_app) == 0) {
+       Q_EMIT onQuitApp();
+     } else if (std::strcmp(buf, tags::local_server::show_window) == 0) {

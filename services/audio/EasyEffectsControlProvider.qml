@@ -1,0 +1,257 @@
+import QtQuick
+import "EasyEffectsControlModel.js" as ControlModel
+
+Item {
+    id: root
+
+    required property string socketPath
+    property bool enabled: false
+    property bool supported: false
+    property bool inventoryReady: false
+    property bool busy: false
+    property string state: "idle"
+    property int sequence: 0
+    property var operation: null
+    property var catalog: []
+    property var chains: ({
+            input: [],
+            output: []
+        })
+    property var exclusions: ({
+            input: [],
+            output: []
+        })
+    property var lastResult: null
+
+    signal resultOccurred(var result)
+
+    visible: false
+    width: 0
+    height: 0
+
+    function reply(accepted, code, message, extra) {
+        return Object.assign({
+            accepted: accepted,
+            code: code,
+            message: message,
+            sequence: sequence
+        }, extra || ({}));
+    }
+
+    function reset() {
+        client.reset();
+        busy = false;
+        supported = false;
+        inventoryReady = false;
+        state = "idle";
+        operation = null;
+        catalog = [];
+        chains = ({
+                input: [],
+                output: []
+            });
+        exclusions = ({
+                input: [],
+                output: []
+            });
+    }
+
+    function request(command) {
+        return client.request(command, true, sequence);
+    }
+
+    function refresh() {
+        if (!enabled || busy || socketPath.length === 0)
+            return false;
+        sequence += 1;
+        busy = true;
+        inventoryReady = false;
+        state = "probing";
+        operation = {
+            kind: "refresh",
+            stage: "capability"
+        };
+        if (!request("qs_capabilities")) {
+            reset();
+            return false;
+        }
+        return true;
+    }
+
+    function nextRefresh(stage, command) {
+        operation = {
+            kind: "refresh",
+            stage: stage
+        };
+        if (!request(command))
+            fail("request-unavailable", "The EasyEffects controls could not be read.");
+    }
+
+    function mutate(kind, target, value, position) {
+        if (!supported || !inventoryReady || !enabled)
+            return reply(false, "extension-unavailable", "Install and run the patched EasyEffects service to change chains or exclusions.");
+        if (busy)
+            return reply(false, "busy", "Another EasyEffects control is still active.");
+        const command = ControlModel.command(kind, target, value, position);
+        if (!command)
+            return reply(false, "invalid-request", "This EasyEffects change is invalid.");
+        const before = kind.endsWith("exclusion") ? exclusions[target] : chains[target];
+        if (!Array.isArray(before))
+            return reply(false, "inventory-unavailable", "Refresh the EasyEffects controls first.");
+        if ((kind === "remove-effect" || kind === "move-effect" || kind === "remove-exclusion") && !before.includes(value))
+            return reply(false, "item-missing", "The selected item is no longer available.");
+        sequence += 1;
+        busy = true;
+        state = "mutating";
+        operation = {
+            kind: kind,
+            stage: "mutating",
+            pipeline: target,
+            value: value,
+            position: position,
+            before: before.slice()
+        };
+        if (!request(command)) {
+            fail("request-unavailable", "The EasyEffects change could not start.");
+            return reply(false, "request-unavailable", "The EasyEffects change could not start.");
+        }
+        return reply(true, "accepted", "", {
+            kind: kind,
+            pipeline: target
+        });
+    }
+
+    function finish(accepted, code, message) {
+        const previous = operation;
+        const result = reply(accepted, code, message, {
+            kind: previous?.kind || "",
+            pipeline: previous?.pipeline || "",
+            value: previous?.value || "",
+            instance: previous?.expected || ""
+        });
+        busy = false;
+        operation = null;
+        state = supported ? accepted ? "ready" : "degraded" : "unsupported";
+        lastResult = result;
+        if (previous?.kind !== "refresh")
+            resultOccurred(result);
+        if (!accepted && previous?.kind !== "refresh" && supported && enabled)
+            resync.restart();
+    }
+
+    function fail(code, message) {
+        if (!busy)
+            return;
+        if (operation?.kind === "refresh" && operation?.stage === "capability") {
+            busy = false;
+            supported = false;
+            inventoryReady = false;
+            state = "unsupported";
+            operation = null;
+            return;
+        }
+        finish(false, code, message);
+    }
+
+    function handleCompleted(token, responseText) {
+        if (!busy || token !== sequence)
+            return;
+        const current = operation;
+        if (current.kind === "refresh") {
+            if (current.stage === "capability") {
+                if (ControlModel.parseResponse(responseText).code !== "capability") {
+                    fail("extension-unavailable", "The EasyEffects control extension is unavailable.");
+                    return;
+                }
+                supported = true;
+                nextRefresh("catalog", "qs_effect_catalog");
+                return;
+            }
+            const listKind = current.stage === "catalog" ? "catalog" : current.stage.startsWith("effects") ? "effects" : "exclusions";
+            const parsed = ControlModel.parseList(responseText, listKind);
+            if (!parsed.accepted) {
+                fail(parsed.code, "EasyEffects returned an invalid control list.");
+                return;
+            }
+            if (current.stage === "catalog") {
+                catalog = parsed.items;
+                nextRefresh("effects-input", "qs_effect_list:input");
+            } else if (current.stage === "effects-input") {
+                chains = Object.assign({}, chains, {
+                    input: parsed.items
+                });
+                nextRefresh("effects-output", "qs_effect_list:output");
+            } else if (current.stage === "effects-output") {
+                chains = Object.assign({}, chains, {
+                    output: parsed.items
+                });
+                nextRefresh("exclusions-input", "qs_exclusion_list:input");
+            } else if (current.stage === "exclusions-input") {
+                exclusions = Object.assign({}, exclusions, {
+                    input: parsed.items
+                });
+                nextRefresh("exclusions-output", "qs_exclusion_list:output");
+            } else {
+                exclusions = Object.assign({}, exclusions, {
+                    output: parsed.items
+                });
+                inventoryReady = true;
+                finish(true, "refreshed", "");
+            }
+            return;
+        }
+        if (current.stage === "mutating") {
+            const result = ControlModel.parseResponse(responseText);
+            if (!result.accepted || result.code !== "ok") {
+                fail(result.code, "EasyEffects rejected the change.");
+                return;
+            }
+            const expected = current.kind === "add-effect" ? result.payload : current.value;
+            operation = Object.assign({}, current, {
+                stage: "confirming",
+                expected: expected
+            });
+            const listKind = current.kind.endsWith("exclusion") ? "list-exclusions" : "list-effects";
+            if (!request(ControlModel.command(listKind, current.pipeline)))
+                fail("request-unavailable", "The EasyEffects change could not be confirmed.");
+            return;
+        }
+        const listKind = current.kind.endsWith("exclusion") ? "exclusions" : "effects";
+        const parsed = ControlModel.parseList(responseText, listKind);
+        if (!parsed.accepted || !ControlModel.containsExpected(current.kind, current.before, parsed.items, current.expected, current.position)) {
+            fail(parsed.accepted ? "mismatch" : parsed.code, "EasyEffects did not confirm the change.");
+            return;
+        }
+        if (listKind === "exclusions")
+            exclusions = Object.assign({}, exclusions, {
+                [current.pipeline]: parsed.items
+            });
+        else
+            chains = Object.assign({}, chains, {
+                [current.pipeline]: parsed.items
+            });
+        finish(true, "confirmed", "");
+    }
+
+    onEnabledChanged: if (enabled)
+        refresh()
+    else
+        reset()
+
+    EasyEffectsSocketClient {
+        id: client
+        socketPath: root.socketPath
+        maxResponseLength: 196608
+        onCompleted: (token, command, response) => root.handleCompleted(token, response)
+        onFailed: (token, code, message) => root.fail(code, message)
+    }
+
+    Timer {
+        id: resync
+        interval: 0
+        onTriggered: root.refresh()
+    }
+
+    Component.onCompleted: if (enabled)
+        refresh()
+}

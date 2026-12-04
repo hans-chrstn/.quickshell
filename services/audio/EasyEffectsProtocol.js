@@ -182,6 +182,35 @@ function loadPresetMutation(pipelineValue, presetValue) {
     return target.length > 0 && preset.length > 0 ? "load_preset:" + target + ":" + preset : "";
 }
 
+function pluginPropertyCommand(action, pipelineValue, pluginValue, propertyValue, value) {
+    const target = pipeline(pipelineValue);
+    const plugin = text(pluginValue);
+    const property = text(propertyValue);
+    const instance = plugin.match(/^([a-z][a-z0-9_]*)#([0-9]{1,3})$/);
+    if (!target || !instance || !/^[A-Za-z][A-Za-z0-9]{0,63}$/.test(property))
+        return "";
+    const prefix = action + ":" + target + ":" + instance[1] + ":" + instance[2] + ":" + property;
+    if (action === "get_property")
+        return prefix;
+    if (action !== "set_property")
+        return "";
+    const normalized = typeof value === "boolean" ? value ? "true" : "false" : String(value);
+    return /^(?:true|false|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)$/.test(normalized) ? prefix + ":" + normalized : "";
+}
+
+function switchCommand(name, value) {
+    const commands = {
+        monitoring: "microphone_monitoring",
+        sharing: "audio_sharing"
+    };
+    const command = commands[name];
+    if (!command)
+        return "";
+    if (value === undefined)
+        return "get_" + command;
+    return typeof value === "boolean" ? command + ":" + (value ? "1" : "0") : "";
+}
+
 function parseBypassResponse(value) {
     const response = text(value);
     if (response === "1")

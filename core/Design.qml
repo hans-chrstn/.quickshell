@@ -112,6 +112,8 @@ Singleton {
     readonly property real controlRailSelectionStretchFactor: 0.22
     readonly property int controlBodyWidth: 650
     readonly property int controlBodyHeight: 520
+    readonly property int controlAudioBodyWidth: controlBodyWidth
+    readonly property int controlAudioBodyHeight: controlBodyHeight
     readonly property int controlCaptureBodyHeight: 600
     readonly property int controlCaptureRegionBodyHeight: 720
     readonly property int controlSettingsBodyWidth: 900

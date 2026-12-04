@@ -12,6 +12,8 @@ Singleton {
     property bool closing: false
     property string targetScreenName: ""
     property string currentPage: "levels"
+    property string effectsSection: "chain"
+    property string effectsPipeline: "output"
     readonly property var pages: ["levels", "output", "input", "apps", "scenes", "effects"]
 
     function syncInventoryDemand() {
@@ -52,6 +54,22 @@ Singleton {
         return true;
     }
 
+    function selectEffectsSection(section) {
+        const requested = String(section || "").trim();
+        if (!["chain", "presets", "tools", "exclusions"].includes(requested) || requested === effectsSection)
+            return false;
+        effectsSection = requested;
+        return true;
+    }
+
+    function selectEffectsPipeline(pipeline) {
+        const requested = String(pipeline || "").trim();
+        if (!["output", "input"].includes(requested) || requested === effectsPipeline)
+            return false;
+        effectsPipeline = requested;
+        return true;
+    }
+
     function toggle(preferredScreenName) {
         return opened ? close() : open(preferredScreenName);
     }
@@ -61,7 +79,9 @@ Singleton {
             opened: opened,
             closing: closing,
             targetScreenName: targetScreenName,
-            currentPage: currentPage
+            currentPage: currentPage,
+            effectsSection: effectsSection,
+            effectsPipeline: effectsPipeline
         };
     }
 

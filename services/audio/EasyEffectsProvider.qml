@@ -1,6 +1,8 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import "EasyEffectsProtocol.js" as EasyEffectsProtocol
+import "EasyEffectsChainModel.js" as EasyEffectsChainModel
 
 Item {
     id: root
@@ -19,8 +21,22 @@ Item {
     property string backend: "none"
     property bool bypassed: false
     property bool bypassKnown: false
+    property bool monitoring: false
+    property bool monitoringKnown: false
+    property bool sharing: false
+    property bool sharingKnown: false
     property var outputPresets: []
     property var inputPresets: []
+    property var chains: ({
+            input: [],
+            output: []
+        })
+    property var configExclusions: ({
+            input: [],
+            output: []
+        })
+    property string selectedPluginId: ""
+    property var selectedPluginValues: ({})
     property string activeOutputPreset: ""
     property string activeInputPreset: ""
     property bool activeOutputPresetKnown: false
@@ -32,6 +48,8 @@ Item {
         return runtime.length > 0 ? runtime + "/EasyEffectsServer" : "";
     }
     readonly property bool cliReady: processRunning && (nativeInstalled || flatpakInstalled)
+    readonly property bool controlBusy: control.busy
+    readonly property string configHome: String(Quickshell.env("XDG_CONFIG_HOME") || "").replace(/\/+$/, "") || String(Quickshell.env("HOME") || "").replace(/\/+$/, "") + "/.config"
     readonly property var capability: EasyEffectsProtocol.capability(nativeInstalled, flatpakInstalled, serverReady, backend === "cli" && cliReady)
 
     signal resultOccurred(var result)
@@ -56,10 +74,159 @@ Item {
     function clearRuntimeState() {
         serverReady = false;
         bypassKnown = false;
+        monitoringKnown = false;
+        sharingKnown = false;
         activeOutputPreset = "";
         activeInputPreset = "";
         activeOutputPresetKnown = false;
         activeInputPresetKnown = false;
+        selectedPluginValues = ({});
+    }
+
+    function updateChains(contents) {
+        chains = EasyEffectsChainModel.fromConfig(contents);
+        configExclusions = EasyEffectsChainModel.exclusionsFromConfig(contents);
+        if (selectedPluginId.length > 0 && !findPlugin(selectedPluginId)) {
+            selectedPluginId = "";
+            selectedPluginValues = ({});
+        }
+        revision += 1;
+    }
+
+    function findPlugin(id) {
+        const key = String(id || "");
+        const inventory = effectiveChains();
+        return inventory.input.concat(inventory.output).find(plugin => plugin.id === key) || null;
+    }
+
+    function effectiveChains() {
+        if (!control.inventoryReady)
+            return chains;
+        return {
+            input: EasyEffectsChainModel.parsePlugins(control.chains.input.join(","), "input"),
+            output: EasyEffectsChainModel.parsePlugins(control.chains.output.join(","), "output")
+        };
+    }
+
+    function mutateChain(kind, target, value, position) {
+        if (busy || !serverReady)
+            return response(false, "server-unavailable", "EasyEffects is busy or unavailable.");
+        return control.mutate(kind, target, value, position);
+    }
+
+    function addEffect(target, effect) {
+        return mutateChain("add-effect", target, effect, -1);
+    }
+
+    function removeEffect(target, instance) {
+        return mutateChain("remove-effect", target, instance, -1);
+    }
+
+    function moveEffect(target, instance, position) {
+        return mutateChain("move-effect", target, instance, position);
+    }
+
+    function addExclusion(target, name) {
+        return mutateChain("add-exclusion", target, name, -1);
+    }
+
+    function removeExclusion(target, name) {
+        return mutateChain("remove-exclusion", target, name, -1);
+    }
+
+    function queryPlugin(id) {
+        const plugin = findPlugin(id);
+        if (!plugin)
+            return response(false, "plugin-unavailable", "The selected effect is no longer in the chain.");
+        if (busy || !serverReady)
+            return response(false, "server-unavailable", "Effect details are unavailable until EasyEffects is ready.");
+        sequence += 1;
+        busy = true;
+        selectedPluginId = plugin.id;
+        selectedPluginValues = ({});
+        operation = {
+            token: sequence,
+            kind: "plugin-scan",
+            phase: "querying",
+            pipeline: plugin.id.split(":")[0],
+            plugin: plugin.instance,
+            fields: EasyEffectsChainModel.propertyFields(plugin.pluginId),
+            fieldIndex: 0,
+            values: ({})
+        };
+        if (!requestNextProperty()) {
+            finish(false, "request-unavailable", "Effect details could not be read.");
+            return response(false, "request-unavailable", "Effect details could not be read.");
+        }
+        return response(true, "accepted", "", {
+            plugin: plugin.id
+        });
+    }
+
+    function requestNextProperty() {
+        const field = operation?.fields?.[operation.fieldIndex];
+        if (!field)
+            return false;
+        return requestAction("query-property", "querying", field.name, true);
+    }
+
+    function setPluginProperty(id, propertyName, value) {
+        const plugin = findPlugin(id);
+        if (!plugin)
+            return response(false, "plugin-unavailable", "The selected effect is no longer in the chain.");
+        const field = EasyEffectsChainModel.propertyField(plugin.pluginId, propertyName);
+        if (!field)
+            return response(false, "property-unavailable", "This effect control is unavailable.");
+        const parsed = EasyEffectsChainModel.parseProperty(value, field.type);
+        if (!parsed.valid)
+            return response(false, "invalid-value", "Enter a valid value for this effect.");
+        if (busy || !serverReady)
+            return response(false, "server-unavailable", "EasyEffects is busy or unavailable.");
+        sequence += 1;
+        busy = true;
+        operation = {
+            token: sequence,
+            kind: "plugin-property",
+            phase: "mutating",
+            pipeline: plugin.id.split(":")[0],
+            plugin: plugin.instance,
+            propertyName: field.name,
+            valueType: field.type,
+            requestedValue: parsed.value
+        };
+        if (!requestAction("set-property", "mutating", parsed.value, false)) {
+            finish(false, "request-unavailable", "The effect change could not start.");
+            return response(false, "request-unavailable", "The effect change could not start.");
+        }
+        return response(true, "accepted", "", {
+            plugin: plugin.id,
+            propertyName: field.name
+        });
+    }
+
+    function setSwitch(name, enabled) {
+        if (name !== "monitoring" && name !== "sharing")
+            return response(false, "invalid-switch", "This EasyEffects control is unavailable.");
+        if (typeof enabled !== "boolean")
+            return response(false, "invalid-value", "Choose whether the control should be enabled.");
+        if (busy || !serverReady)
+            return response(false, "server-unavailable", "EasyEffects is busy or unavailable.");
+        sequence += 1;
+        busy = true;
+        operation = {
+            token: sequence,
+            kind: "switch",
+            phase: "mutating",
+            switchName: name,
+            requestedValue: enabled
+        };
+        if (!requestAction("set-switch", "mutating", enabled, false)) {
+            finish(false, "request-unavailable", "The EasyEffects control could not start.");
+            return response(false, "request-unavailable", "The EasyEffects control could not start.");
+        }
+        return response(true, "accepted", "", {
+            switchName: name
+        });
     }
 
     function refresh() {
@@ -143,6 +310,14 @@ Item {
             return EasyEffectsProtocol.activePresetQuery(value);
         if (action === "load-preset")
             return EasyEffectsProtocol.loadPresetMutation(operation?.pipeline, value);
+        if (action === "query-property")
+            return EasyEffectsProtocol.pluginPropertyCommand("get_property", operation?.pipeline, operation?.plugin, operation?.kind === "plugin-scan" ? value : operation?.propertyName);
+        if (action === "set-property")
+            return EasyEffectsProtocol.pluginPropertyCommand("set_property", operation?.pipeline, operation?.plugin, operation?.propertyName, value);
+        if (action === "query-switch")
+            return EasyEffectsProtocol.switchCommand(value);
+        if (action === "set-switch")
+            return EasyEffectsProtocol.switchCommand(operation?.switchName, value);
         return "";
     }
 
@@ -187,6 +362,66 @@ Item {
             return;
         const kind = String(operation.kind || "");
         const phase = String(operation.phase || "");
+        if (kind === "plugin-scan") {
+            const field = operation.fields[operation.fieldIndex];
+            const parsed = EasyEffectsChainModel.parseProperty(responseText, field.type);
+            if (parsed.valid)
+                publishOperation({
+                    values: Object.assign({}, operation.values, {
+                        [field.name]: parsed.value
+                    })
+                });
+            publishOperation({
+                fieldIndex: operation.fieldIndex + 1
+            });
+            if (operation.fieldIndex < operation.fields.length) {
+                if (!requestNextProperty())
+                    finish(false, "request-unavailable", "Effect details could not be read.");
+            } else {
+                selectedPluginValues = operation.values;
+                finish(true, "read", "");
+            }
+            return;
+        }
+        if (kind === "plugin-property") {
+            if (phase === "mutating") {
+                if (!requestAction("query-property", "confirming", operation.propertyName, true))
+                    finish(false, "request-unavailable", "The effect change could not be confirmed.");
+                return;
+            }
+            const parsed = EasyEffectsChainModel.parseProperty(responseText, operation.valueType);
+            if (!parsed.valid || !EasyEffectsChainModel.sameProperty(parsed.value, operation.requestedValue, operation.valueType)) {
+                finish(false, "mismatch", "EasyEffects did not confirm the effect change.");
+                return;
+            }
+            if (selectedPluginId === operation.pipeline + ":" + operation.plugin)
+                selectedPluginValues = Object.assign({}, selectedPluginValues, {
+                    [operation.propertyName]: parsed.value
+                });
+            finish(true, "confirmed", "");
+            return;
+        }
+        if (kind === "switch") {
+            if (phase === "mutating") {
+                if (!requestAction("query-switch", "confirming", operation.switchName, true))
+                    finish(false, "request-unavailable", "The EasyEffects control could not be confirmed.");
+                return;
+            }
+            const parsed = EasyEffectsProtocol.parseBypassResponse(responseText);
+            if (!parsed.accepted || parsed.bypassed !== operation.requestedValue) {
+                finish(false, "mismatch", "EasyEffects did not confirm the control change.");
+                return;
+            }
+            if (operation.switchName === "monitoring") {
+                monitoring = parsed.bypassed;
+                monitoringKnown = true;
+            } else {
+                sharing = parsed.bypassed;
+                sharingKnown = true;
+            }
+            finish(true, "confirmed", "");
+            return;
+        }
         if (kind === "refresh") {
             if (phase === "querying-bypass") {
                 const parsed = EasyEffectsProtocol.parseBypassResponse(responseText);
@@ -218,6 +453,30 @@ Item {
                 }
                 activeInputPreset = parsed.preset;
                 activeInputPresetKnown = true;
+                if (backend === "local-server") {
+                    if (!requestAction("query-switch", "querying-monitoring", "monitoring", true))
+                        finish(false, "request-unavailable", "The microphone monitoring state could not be read.");
+                } else {
+                    finish(true, "refreshed", "");
+                }
+            } else if (phase === "querying-monitoring") {
+                const parsed = EasyEffectsProtocol.parseBypassResponse(responseText);
+                if (!parsed.accepted) {
+                    finish(false, parsed.code, "The microphone monitoring state could not be read.");
+                    return;
+                }
+                monitoring = parsed.bypassed;
+                monitoringKnown = true;
+                if (!requestAction("query-switch", "querying-sharing", "sharing", true))
+                    finish(false, "request-unavailable", "The audio sharing state could not be read.");
+            } else if (phase === "querying-sharing") {
+                const parsed = EasyEffectsProtocol.parseBypassResponse(responseText);
+                if (!parsed.accepted) {
+                    finish(false, parsed.code, "The audio sharing state could not be read.");
+                    return;
+                }
+                sharing = parsed.bypassed;
+                sharingKnown = true;
                 finish(true, "refreshed", "");
             }
             return;
@@ -262,6 +521,9 @@ Item {
                 activeOutputPreset = confirmation.observed;
             else
                 activeInputPreset = confirmation.observed;
+            chainFile.reload();
+            if (control.supported && !control.busy)
+                control.refresh();
             finish(true, "confirmed", "");
         }
     }
@@ -275,7 +537,8 @@ Item {
             if (retryCurrentAction())
                 return;
         }
-        clearRuntimeState();
+        if (operation?.kind === "refresh" || code === "server-unavailable" || code === "server-timeout")
+            clearRuntimeState();
         finish(false, code, message);
     }
 
@@ -285,6 +548,9 @@ Item {
             kind: String(completedOperation?.kind || ""),
             pipeline: String(completedOperation?.pipeline || ""),
             preset: String(completedOperation?.preset || ""),
+            plugin: String(completedOperation?.plugin || ""),
+            propertyName: String(completedOperation?.propertyName || ""),
+            switchName: String(completedOperation?.switchName || ""),
             requestedBypass: completedOperation?.requestedBypass
         });
         busy = false;
@@ -311,7 +577,7 @@ Item {
         return {
             state: state,
             error: error,
-            busy: busy,
+            busy: busy || control.busy,
             revision: revision,
             capability: capability,
             nativePath: nativePath,
@@ -319,6 +585,10 @@ Item {
             socketPath: socketPath,
             bypassed: bypassed,
             bypassKnown: bypassKnown,
+            monitoring: monitoring,
+            monitoringKnown: monitoringKnown,
+            sharing: sharing,
+            sharingKnown: sharingKnown,
             output: {
                 presets: outputPresets.slice(),
                 activePreset: activeOutputPreset,
@@ -329,6 +599,24 @@ Item {
                 activePreset: activeInputPreset,
                 activePresetKnown: activeInputPresetKnown
             },
+            chains: effectiveChains(),
+            control: {
+                supported: control.supported,
+                ready: control.inventoryReady,
+                state: control.state,
+                catalog: control.catalog.slice(),
+                exclusions: control.inventoryReady ? {
+                    input: control.exclusions.input.slice(),
+                    output: control.exclusions.output.slice()
+                } : {
+                    input: configExclusions.input.slice(),
+                    output: configExclusions.output.slice()
+                },
+                busy: control.busy,
+                lastResult: control.lastResult
+            },
+            selectedPluginId: selectedPluginId,
+            selectedPluginValues: Object.assign({}, selectedPluginValues),
             operation: operation,
             lastResult: lastResult
         };
@@ -339,11 +627,27 @@ Item {
         onCompleted: result => root.handleDiscovery(result)
     }
 
+    FileView {
+        id: chainFile
+        path: root.configHome.length > 0 ? root.configHome + "/easyeffects/db/easyeffectsrc" : ""
+        watchChanges: true
+        printErrors: false
+        onLoaded: root.updateChains(text())
+        onFileChanged: reload()
+    }
+
     EasyEffectsSocketClient {
         id: client
         socketPath: root.socketPath
         onCompleted: (token, command, response) => root.handleCompleted(token, response)
         onFailed: (token, code, message) => root.handleFailure(token, code, message)
+    }
+
+    EasyEffectsControlProvider {
+        id: control
+        socketPath: root.socketPath
+        enabled: root.serverReady
+        onResultOccurred: result => root.resultOccurred(result)
     }
 
     EasyEffectsCliClient {

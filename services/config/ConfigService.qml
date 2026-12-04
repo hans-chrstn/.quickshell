@@ -64,13 +64,17 @@ Singleton {
     property alias audioDeviceAliases: data.audioDeviceAliases
     property alias audioRoutePolicies: data.audioRoutePolicies
     property alias audioScenes: data.audioScenes
+    property alias navidromeEnabled: data.navidromeEnabled
+    property alias navidromeRememberPassword: data.navidromeRememberPassword
+    property alias navidromeUrl: data.navidromeUrl
+    property alias navidromeUsername: data.navidromeUsername
     property alias wallpaperDirectories: data.wallpaperDirectories
     property alias editorHorizontalSplitWeights: data.editorHorizontalSplitWeights
     property alias editorVerticalSplitWeights: data.editorVerticalSplitWeights
 
     property bool loaded: false
     property string error: ""
-    readonly property int currentSchemaVersion: 7
+    readonly property int currentSchemaVersion: 8
 
     readonly property var settingSchema: ({
             revealDuration: {
@@ -281,6 +285,20 @@ Singleton {
             },
             audioRestoreOnUnmute: {
                 type: "bool"
+            },
+            navidromeEnabled: {
+                type: "bool"
+            },
+            navidromeRememberPassword: {
+                type: "bool"
+            },
+            navidromeUrl: {
+                type: "string",
+                maximumLength: 512
+            },
+            navidromeUsername: {
+                type: "string",
+                maximumLength: 128
             }
         })
 
@@ -293,6 +311,8 @@ Singleton {
                 return value.trim().toLowerCase() === "true";
             return Boolean(value);
         }
+        if (definition.type === "string")
+            return String(value ?? "").slice(0, definition.maximumLength).replace(/[\x00-\x1f]/g, "");
         if (definition.type === "enum") {
             const numeric = Number(value);
             return definition.values.indexOf(numeric) >= 0 ? numeric : definition.defaultValue;
@@ -462,6 +482,10 @@ Singleton {
             data.schemaVersion = 7;
             changed = true;
         }
+        if (loadedVersion < 8) {
+            data.schemaVersion = 8;
+            changed = true;
+        }
         for (const key in settingSchema) {
             const normalized = normalizedSetting(key, data[key]);
             if (data[key] !== normalized) {
@@ -543,7 +567,7 @@ Singleton {
 
         JsonAdapter {
             id: data
-            property int schemaVersion: 7
+            property int schemaVersion: 8
             property int revealDuration: 300
             property int resizeDuration: 520
             property int contentRevealDuration: 180
@@ -596,6 +620,10 @@ Singleton {
             property var audioDeviceAliases: ({})
             property var audioRoutePolicies: ({})
             property var audioScenes: []
+            property bool navidromeEnabled: false
+            property bool navidromeRememberPassword: false
+            property string navidromeUrl: ""
+            property string navidromeUsername: ""
             property var wallpaperDirectories: []
             property var editorHorizontalSplitWeights: [0.7 / 7.5, 6 / 7.5, 0.8 / 7.5]
             property var editorVerticalSplitWeights: [0.8, 0.2]

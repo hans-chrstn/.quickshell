@@ -70,7 +70,7 @@ function emptyMessage(effects, pipeline) {
     if (effects?.capability?.installed !== true)
         return "EasyEffects is not installed";
     if (effects?.capability?.running !== true)
-        return "Open EasyEffects to use presets";
+        return "EasyEffects service is stopped";
     if (state === "degraded")
         return text(effects?.error).trim() || "Effects are unavailable";
     return "No " + normalizedPipeline(pipeline) + " presets found";

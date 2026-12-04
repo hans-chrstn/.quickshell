@@ -15,6 +15,7 @@ import qs.services.island
 import qs.services.launcher
 import qs.services.lifecycle
 import qs.services.media
+import qs.services.music
 import qs.services.notifications
 import qs.services.osd
 import qs.services.jobs
@@ -22,6 +23,7 @@ import qs.services.power
 import qs.services.session
 import qs.services.settings
 import qs.services.time
+import qs.services.tray
 import qs.services.wallpaper
 import qs.services.wallpaper.projects
 import "JsonFormat.js" as JsonFormat
@@ -252,6 +254,9 @@ IpcHandler {
     function mediaStatus(): string {
         return JsonFormat.stringify(PlayerService.snapshot());
     }
+    function musicLibraryStatus(): string {
+        return JsonFormat.stringify(MusicLibraryService.snapshot());
+    }
     function mediaSelectPlayer(id: string): bool {
         return PlayerService.selectPlayer(id);
     }
@@ -303,6 +308,36 @@ IpcHandler {
     function audioEffectsRefresh(): bool {
         return AudioService.refreshEffects();
     }
+    function audioEffectsQueryPlugin(pluginId: string): string {
+        return JsonFormat.stringify(AudioService.queryEffectsPlugin(pluginId));
+    }
+    function audioEffectsSetPluginProperty(pluginId: string, propertyName: string, value: string): string {
+        return JsonFormat.stringify(AudioService.setEffectsPluginProperty(pluginId, propertyName, value));
+    }
+    function audioEffectsSetSwitch(name: string, enabled: bool): string {
+        return JsonFormat.stringify(AudioService.setEffectsSwitch(name, enabled));
+    }
+    function audioEffectsAddPlugin(pipeline: string, effect: string): string {
+        return JsonFormat.stringify(AudioService.addEffectsPlugin(pipeline, effect));
+    }
+    function audioEffectsRemovePlugin(pipeline: string, instance: string): string {
+        return JsonFormat.stringify(AudioService.removeEffectsPlugin(pipeline, instance));
+    }
+    function audioEffectsMovePlugin(pipeline: string, instance: string, position: int): string {
+        return JsonFormat.stringify(AudioService.moveEffectsPlugin(pipeline, instance, position));
+    }
+    function audioEffectsAddExclusion(pipeline: string, name: string): string {
+        return JsonFormat.stringify(AudioService.addEffectsExclusion(pipeline, name));
+    }
+    function audioEffectsRemoveExclusion(pipeline: string, name: string): string {
+        return JsonFormat.stringify(AudioService.removeEffectsExclusion(pipeline, name));
+    }
+    function audioEffectsSelectSection(section: string): bool {
+        return AudioPanelService.selectEffectsSection(section);
+    }
+    function audioEffectsSelectPipeline(pipeline: string): bool {
+        return AudioPanelService.selectEffectsPipeline(pipeline);
+    }
     function audioScenesStatus(): string {
         return JsonFormat.stringify(AudioService.audioScenesStatus());
     }
@@ -330,8 +365,17 @@ IpcHandler {
     function controlCenterStatus(): string {
         return JsonFormat.stringify(ControlCenterService.snapshot());
     }
+    function trayStatus(): string {
+        return JsonFormat.stringify(TrayService.snapshot());
+    }
+    function trayMenuOpen(itemId: string): bool {
+        return ControlCenterService.openTrayMenu(itemId);
+    }
     function controlCenterOpen(itemId: string, screenName: string): bool {
         return ControlCenterService.openItem(itemId, screenName);
+    }
+    function controlCenterOpenPinned(itemId: string, screenName: string): bool {
+        return ControlCenterService.openPinnedItem(itemId, screenName);
     }
     function controlCenterClose(): bool {
         return ControlCenterService.close();

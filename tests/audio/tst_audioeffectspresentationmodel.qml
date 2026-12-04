@@ -62,7 +62,7 @@ TestCase {
         compare(AudioEffectsPresentationModel.emptyMessage(absent, "output"), "EasyEffects is not installed");
         const stopped = effects();
         stopped.capability.running = false;
-        compare(AudioEffectsPresentationModel.emptyMessage(stopped, "input"), "Open EasyEffects to use presets");
+        compare(AudioEffectsPresentationModel.emptyMessage(stopped, "input"), "EasyEffects service is stopped");
         compare(AudioEffectsPresentationModel.emptyMessage(effects(), "input"), "No input presets found");
     }
 }

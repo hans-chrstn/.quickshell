@@ -1,0 +1,39 @@
+import QtQuick
+import QtTest
+import "../../services/audio/EasyEffectsControlModel.js" as Control
+
+TestCase {
+    name: "EasyEffectsControlModel"
+
+    function test_commandsValidateTargetsAndEncodeExclusions() {
+        compare(Control.command("add-effect", "input", "compressor"), "qs_effect_add:input:compressor");
+        compare(Control.command("remove-effect", "output", "filter#2"), "qs_effect_remove:output:filter#2");
+        compare(Control.command("move-effect", "output", "filter#2", 1), "qs_effect_move:output:filter#2:1");
+        compare(Control.command("add-exclusion", "output", "S.T.A.L.K.E.R.: Anomaly"), "qs_exclusion_add:output:S.T.A.L.K.E.R.%3A%20Anomaly");
+        compare(Control.command("remove-exclusion", "input", "Mic, Test"), "qs_exclusion_remove:input:Mic%2C%20Test");
+        compare(Control.command("add-effect", "invalid", "filter"), "");
+        compare(Control.command("add-effect", "input", "bad:effect"), "");
+        compare(Control.command("remove-effect", "input", "filter#0\n"), "");
+        compare(Control.command("add-exclusion", "output", "bad\nname"), "");
+    }
+
+    function test_responseParsingRejectsMalformedData() {
+        compare(Control.parseResponse("qs-ee-v1:chain,exclusions\n").code, "capability");
+        compare(Control.parseResponse("error:effect-missing\n").code, "effect-missing");
+        compare(Control.parseResponse("something").accepted, false);
+        compare(Control.parseList("ok:filter#0,gate#1\n", "effects").items, ["filter#0", "gate#1"]);
+        compare(Control.parseList("ok:S.T.A.L.K.E.R.%3A%20Anomaly,quickshell", "exclusions").items, ["S.T.A.L.K.E.R.: Anomaly", "quickshell"]);
+        compare(Control.parseList("ok:filter#0,filter#0", "effects").accepted, false);
+        compare(Control.parseList("ok:%GG", "exclusions").accepted, false);
+    }
+
+    function test_readbackChecksPreserveExistingChain() {
+        verify(Control.containsExpected("add-effect", ["filter#0", "limiter#0"], ["filter#0", "compressor#0", "limiter#0"], "compressor#0"));
+        verify(!Control.containsExpected("add-effect", ["filter#0", "limiter#0"], ["compressor#0", "limiter#0"], "compressor#0"));
+        verify(Control.containsExpected("remove-effect", ["filter#0", "gate#0"], ["gate#0"], "filter#0"));
+        verify(Control.containsExpected("move-effect", ["filter#0", "gate#0"], ["gate#0", "filter#0"], "filter#0", 1));
+        verify(!Control.containsExpected("move-effect", ["filter#0", "gate#0"], ["gate#0", "filter#0"], "filter#0", 0));
+        verify(Control.containsExpected("add-exclusion", [], ["quickshell"], "quickshell"));
+        verify(Control.containsExpected("remove-exclusion", ["quickshell"], [], "quickshell"));
+    }
+}

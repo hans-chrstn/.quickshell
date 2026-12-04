@@ -1,61 +1,147 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import qs.components
+import qs.components.scrolling
 import qs.core
 import qs.services.audio
 import qs.services.notifications
-import "../../services/audio/AudioEffectsPresentationModel.js" as AudioEffectsPresentationModel
+import "../../services/audio/AudioEffectsPresentationModel.js" as Presentation
+import "../../services/audio/EasyEffectsChainModel.js" as ChainModel
 
 Item {
     id: root
 
-    property string pipeline: "output"
+    readonly property string pipeline: AudioPanelService.effectsPipeline
+    readonly property string section: AudioPanelService.effectsSection
+    property string selectedPluginId: ""
+    property string lastQueriedPluginId: ""
+    property var lastKnownValues: ({})
     property string selectedOutputPreset: ""
     property string selectedInputPreset: ""
+    property bool addingEffect: false
+    property bool confirmRemove: false
+    property string catalogQuery: ""
     readonly property var effects: AudioService.effects
-    readonly property var rows: AudioEffectsPresentationModel.rows(effects, pipeline)
+    readonly property var control: effects?.control || ({})
+    readonly property bool controlReady: control.supported === true && control.ready === true && !effects.busy
+    readonly property var catalog: (control.catalog || []).filter(name => name.toLowerCase().includes(catalogQuery.toLowerCase())).slice(0, 64)
+    readonly property var exclusions: control.exclusions?.[pipeline] || []
+    readonly property var chain: effects?.chains?.[pipeline] || []
+    readonly property var selectedPlugin: (Array.isArray(chain) ? chain : []).find(plugin => plugin.id === selectedPluginId) || null
+    readonly property var values: effects?.selectedPluginId === selectedPluginId ? effects.selectedPluginValues || ({}) : lastKnownValues
+    readonly property var fields: selectedPlugin ? ChainModel.propertyFields(selectedPlugin.pluginId).filter(field => field.name !== "bypass") : []
+    readonly property var rows: Presentation.rows(effects, pipeline)
     readonly property string selectedPreset: pipeline === "input" ? selectedInputPreset : selectedOutputPreset
-    readonly property bool controlsReady: AudioEffectsPresentationModel.controlsReady(effects)
-    readonly property bool effectsEnabled: effects.bypassKnown === true && effects.bypassed !== true
+    readonly property bool ready: Presentation.controlsReady(effects)
+    readonly property bool enabledEffects: effects?.bypassKnown === true && effects.bypassed !== true
 
     implicitWidth: 600
     implicitHeight: 300
-
-    function setSelectedPreset(preset) {
-        if (pipeline === "input")
-            selectedInputPreset = preset;
-        else
-            selectedOutputPreset = preset;
-    }
-
-    function requestPreset(targetPipeline, preset) {
-        if (!controlsReady)
-            return false;
-        const result = AudioService.loadEffectsPreset(targetPipeline, preset);
-        if (!result.accepted)
-            NotificationService.showError("Preset could not be applied", result.message, AudioPanelService.targetScreenName, "audio-effects-preset", "Sound");
-        return result.accepted === true;
-    }
-
-    function requestEnabled(enabled) {
-        if (!controlsReady)
-            return false;
-        const result = AudioService.setEffectsBypassed(!enabled);
-        if (!result.accepted)
-            NotificationService.showError("Effects could not be changed", result.message, AudioPanelService.targetScreenName, "audio-effects-bypass", "Sound");
-        return result.accepted === true;
-    }
 
     function selectPipeline(value) {
         const next = value === "input" ? "input" : "output";
         if (pipeline === next)
             return false;
-        pipeline = next;
+        AudioPanelService.selectEffectsPipeline(next);
+        selectedPluginId = "";
+        lastQueriedPluginId = "";
+        lastKnownValues = ({});
+        addingEffect = false;
+        confirmRemove = false;
+        selectionSync.restart();
         return true;
     }
 
+    function syncSelection() {
+        if (section !== "chain")
+            return;
+        const currentChain = Array.isArray(chain) ? chain : [];
+        if (!currentChain.some(plugin => plugin.id === selectedPluginId)) {
+            selectedPluginId = currentChain.length > 0 ? currentChain[0].id : "";
+            lastQueriedPluginId = "";
+            lastKnownValues = ({});
+        }
+        if (selectedPlugin && ready && lastQueriedPluginId !== selectedPluginId) {
+            const result = AudioService.queryEffectsPlugin(selectedPluginId);
+            if (result.accepted)
+                lastQueriedPluginId = selectedPluginId;
+        }
+    }
+
+    function selectPlugin(id) {
+        if (selectedPluginId === id && effects.selectedPluginId === id)
+            return false;
+        if (selectedPluginId !== id)
+            lastKnownValues = ({});
+        selectedPluginId = id;
+        confirmRemove = false;
+        if (effects.selectedPluginId !== id)
+            lastQueriedPluginId = "";
+        selectionSync.restart();
+        return true;
+    }
+
+    function requestProperty(name, value) {
+        if (!ready || !selectedPlugin)
+            return false;
+        const result = AudioService.setEffectsPluginProperty(selectedPlugin.id, name, value);
+        if (!result.accepted)
+            NotificationService.showError("Effect could not be changed", result.message, AudioPanelService.targetScreenName, "audio-effect-property", "Sound");
+        return result.accepted;
+    }
+
+    function requestPreset(targetPipeline, preset) {
+        if (!ready)
+            return false;
+        const result = AudioService.loadEffectsPreset(targetPipeline, preset);
+        if (!result.accepted)
+            NotificationService.showError("Preset could not be applied", result.message, AudioPanelService.targetScreenName, "audio-effects-preset", "Sound");
+        return result.accepted;
+    }
+
+    function requestSwitch(name, enabled) {
+        const result = AudioService.setEffectsSwitch(name, enabled);
+        if (!result.accepted)
+            NotificationService.showError("EasyEffects control failed", result.message, AudioPanelService.targetScreenName, "audio-effects-switch", "Sound");
+        return result.accepted;
+    }
+
+    function requestControl(kind, value, position) {
+        if (!controlReady)
+            return false;
+        let result;
+        if (kind === "add-effect")
+            result = AudioService.addEffectsPlugin(pipeline, value);
+        else if (kind === "remove-effect")
+            result = AudioService.removeEffectsPlugin(pipeline, value);
+        else if (kind === "move-effect")
+            result = AudioService.moveEffectsPlugin(pipeline, value, position);
+        else if (kind === "add-exclusion")
+            result = AudioService.addEffectsExclusion(pipeline, value);
+        else if (kind === "remove-exclusion")
+            result = AudioService.removeEffectsExclusion(pipeline, value);
+        else
+            return false;
+        if (!result.accepted)
+            NotificationService.showError("EasyEffects change failed", result.message, AudioPanelService.targetScreenName, "audio-effects-control", "Sound");
+        return result.accepted;
+    }
+
     function handleEscape() {
-        return false;
+        if (addingEffect) {
+            addingEffect = false;
+            return true;
+        }
+        if (confirmRemove) {
+            confirmRemove = false;
+            return true;
+        }
+        if (section === "chain")
+            return false;
+        AudioPanelService.selectEffectsSection("chain");
+        selectionSync.restart();
+        return true;
     }
 
     function handleNavigation(key, modifiers) {
@@ -63,90 +149,131 @@ Item {
             return selectPipeline("output");
         if (key === Qt.Key_Right)
             return selectPipeline("input");
-        if (key === Qt.Key_Up)
-            return presetList.moveSelection(-1);
-        if (key === Qt.Key_Down)
-            return presetList.moveSelection(1);
-        if (key === Qt.Key_Home)
-            return presetList.selectBoundary(false);
-        if (key === Qt.Key_End)
-            return presetList.selectBoundary(true);
-        if (key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Space)
-            return presetList.activateSelected();
+        if (section === "presets") {
+            if (key === Qt.Key_Up)
+                return presetList.moveSelection(-1);
+            if (key === Qt.Key_Down)
+                return presetList.moveSelection(1);
+            if (key === Qt.Key_Home)
+                return presetList.selectBoundary(false);
+            if (key === Qt.Key_End)
+                return presetList.selectBoundary(true);
+            if (key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Space)
+                return presetList.activateSelected();
+            return false;
+        }
+        if (section !== "chain" || addingEffect)
+            return false;
+        if (key === Qt.Key_Up || key === Qt.Key_Down) {
+            const index = chain.findIndex(plugin => plugin.id === selectedPluginId);
+            const next = Math.max(0, Math.min(chain.length - 1, index + (key === Qt.Key_Up ? -1 : 1)));
+            return next >= 0 && next < chain.length ? selectPlugin(chain[next].id) : false;
+        }
         return false;
     }
 
-    onRowsChanged: setSelectedPreset(AudioEffectsPresentationModel.selectionAfterChange(rows, selectedPreset))
+    onRowsChanged: {
+        const selection = Presentation.selectionAfterChange(rows, selectedPreset);
+        if (pipeline === "input")
+            selectedInputPreset = selection;
+        else
+            selectedOutputPreset = selection;
+    }
+    onChainChanged: selectionSync.restart()
+    onEffectsChanged: {
+        if (["idle", "discovering", "stopped", "unavailable"].includes(effects?.state)) {
+            lastQueriedPluginId = "";
+            lastKnownValues = ({});
+        } else if (effects?.selectedPluginId === selectedPluginId && effects?.busy === false && effects?.state === "ready") {
+            lastKnownValues = effects.selectedPluginValues || ({});
+        }
+        selectionSync.restart();
+    }
+    onSectionChanged: {
+        addingEffect = false;
+        confirmRemove = false;
+        selectionSync.restart();
+    }
+    onPipelineChanged: selectionSync.restart()
+
+    Timer {
+        id: selectionSync
+        interval: 0
+        onTriggered: root.syncSelection()
+    }
 
     Connections {
         target: EasyEffectsService
-
         function onResultOccurred(result) {
+            if (result?.kind === "preset" && result.accepted) {
+                root.lastQueriedPluginId = "";
+                selectionSync.restart();
+            }
+            if (result?.kind === "add-effect" && result.accepted && result.pipeline === root.pipeline) {
+                root.addingEffect = false;
+                root.selectedPluginId = result.pipeline + ":" + result.instance;
+                root.lastQueriedPluginId = "";
+                selectionSync.restart();
+            }
+            if (result?.kind === "add-exclusion" && result.accepted && result.pipeline === root.pipeline && exclusionInput.text.trim() === result.value)
+                exclusionInput.text = "";
             if (result?.accepted === false)
                 NotificationService.showError("Effects request failed", String(result?.message || "EasyEffects did not confirm the change."), AudioPanelService.targetScreenName, "audio-effects-result", "Sound");
         }
     }
 
-    Item {
+    ColumnLayout {
         anchors.fill: parent
+        anchors.margins: Design.space12
+        spacing: Design.space6
 
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 14
-            spacing: 6
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 42
+            spacing: Design.space8
 
-            RowLayout {
+            IslandGlyph {
+                Layout.preferredWidth: 22
+                Layout.preferredHeight: 22
+                name: "effects"
+                glyphColor: Theme.textPrimary
+            }
+            Text {
                 Layout.fillWidth: true
-                Layout.leftMargin: 8
-                Layout.rightMargin: 8
-                Layout.preferredHeight: 42
-                spacing: 11
-
-                IslandGlyph {
-                    Layout.preferredWidth: 24
-                    Layout.preferredHeight: 24
-                    name: "effects"
-                    glyphColor: Theme.textPrimary
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: "EasyEffects"
-                        color: Theme.textPrimary
-                        font.family: Design.fontText
-                        font.pixelSize: 15
-                        font.weight: Font.DemiBold
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: !root.effects.loaded || ["idle", "discovering"].includes(root.effects.state) ? "Discovering…" : !root.effects.capability?.installed ? "Not installed" : !root.effects.capability?.running ? "Not running" : root.effectsEnabled ? "Processing audio" : "Bypassed"
-                        color: Theme.textSecondary
-                        font.family: Design.fontText
-                        font.pixelSize: 10
-                    }
-                }
-
-                ToggleSwitch {
-                    checked: root.effectsEnabled
-                    enabled: root.controlsReady && root.effects.bypassKnown === true
-                    activeColor: Theme.selection
-                    accessibleName: "EasyEffects processing"
-                    onToggled: checked => root.requestEnabled(checked)
+                text: "EasyEffects"
+                color: Theme.textPrimary
+                font.family: Design.fontText
+                font.pixelSize: Design.typeTitle
+                font.weight: Font.DemiBold
+            }
+            Text {
+                text: !root.effects.loaded || root.effects.state === "idle" || root.effects.state === "discovering" ? "" : !root.effects.capability?.running ? "Unavailable" : root.enabledEffects ? "On" : "Bypassed"
+                color: Theme.textSecondary
+                font.family: Design.fontText
+                font.pixelSize: Design.typeLabel
+            }
+            ToggleSwitch {
+                checked: root.enabledEffects
+                enabled: root.ready && root.effects.bypassKnown === true
+                accessibleName: "EasyEffects processing"
+                onToggled: checked => {
+                    const result = AudioService.setEffectsBypassed(!checked);
+                    if (!result.accepted)
+                        NotificationService.showError("Effects could not be changed", result.message, AudioPanelService.targetScreenName, "audio-effects-bypass", "Sound");
                 }
             }
+        }
 
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 32
+            spacing: Design.space12
             SegmentedPageBar {
-                Layout.preferredWidth: 210
+                Layout.preferredWidth: 180
                 Layout.preferredHeight: 32
-                Layout.alignment: Qt.AlignHCenter
                 controlHeight: 32
-                cornerRadius: 11
-                labelPixelSize: 10
+                cornerRadius: Design.radiusControl
+                labelPixelSize: Design.typeLabel
                 accentColor: Theme.textSecondary
                 pages: [
                     {
@@ -161,17 +288,512 @@ Item {
                 currentPage: root.pipeline
                 onPageSelected: pageId => root.selectPipeline(pageId)
             }
+            Item {
+                Layout.fillWidth: true
+            }
+            SegmentedPageBar {
+                Layout.preferredWidth: 332
+                Layout.preferredHeight: 32
+                controlHeight: 32
+                cornerRadius: Design.radiusControl
+                labelPixelSize: Design.typeLabel
+                accentColor: Theme.textSecondary
+                pages: [
+                    {
+                        id: "chain",
+                        label: "Chain"
+                    },
+                    {
+                        id: "presets",
+                        label: "Presets"
+                    },
+                    {
+                        id: "tools",
+                        label: "Tools"
+                    },
+                    {
+                        id: "exclusions",
+                        label: "Exclusions"
+                    }
+                ]
+                currentPage: root.section
+                onPageSelected: pageId => AudioPanelService.selectEffectsSection(pageId)
+            }
+        }
+
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
 
             AudioPresetList {
                 id: presetList
-
-                Layout.fillWidth: true
-                Layout.fillHeight: true
+                anchors.fill: parent
+                visible: root.section === "presets"
                 effects: root.effects
                 pipeline: root.pipeline
                 selectedPreset: root.selectedPreset
-                onSelectionRequested: preset => root.setSelectedPreset(preset)
+                onSelectionRequested: preset => {
+                    if (root.pipeline === "input")
+                        root.selectedInputPreset = preset;
+                    else
+                        root.selectedOutputPreset = preset;
+                }
                 onPresetRequested: (targetPipeline, preset) => root.requestPreset(targetPipeline, preset)
+            }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Design.space12
+                anchors.rightMargin: Design.space12
+                visible: root.section === "tools"
+                spacing: Design.space8
+
+                AudioEffectsOptionRow {
+                    Layout.fillWidth: true
+                    title: "Microphone monitoring"
+                    description: "Hear the processed microphone through the output"
+                    checked: root.effects.monitoring === true
+                    controlEnabled: root.ready && root.effects.monitoringKnown === true
+                    onToggled: enabled => root.requestSwitch("monitoring", enabled)
+                }
+
+                AudioEffectsOptionRow {
+                    Layout.fillWidth: true
+                    title: "Share desktop audio"
+                    description: "Expose output audio through EasyEffects' virtual source"
+                    checked: root.effects.sharing === true
+                    controlEnabled: root.ready && root.effects.sharingKnown === true
+                    onToggled: enabled => root.requestSwitch("sharing", enabled)
+                }
+
+                Item {
+                    Layout.fillHeight: true
+                }
+            }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Design.space12
+                anchors.rightMargin: Design.space12
+                visible: root.section === "exclusions"
+                spacing: Design.space8
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 40
+                    Layout.maximumHeight: 40
+                    spacing: Design.space8
+
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 40
+                        Text {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: exclusionInput.text.length === 0 && !exclusionInput.activeFocus
+                            text: "App or stream name"
+                            color: Theme.textTertiary
+                            font.family: Design.fontText
+                            font.pixelSize: Design.typeBody
+                        }
+                        TextInput {
+                            id: exclusionInput
+                            anchors.fill: parent
+                            verticalAlignment: TextInput.AlignVCenter
+                            enabled: root.controlReady
+                            color: Theme.textPrimary
+                            selectionColor: Theme.selection
+                            selectedTextColor: Theme.envelopeOpaque
+                            font.family: Design.fontText
+                            font.pixelSize: Design.typeBody
+                            maximumLength: 128
+                            onAccepted: root.requestControl("add-exclusion", text.trim(), -1)
+                            Accessible.name: "App or stream name to exclude"
+                        }
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: exclusionInput.activeFocus ? Theme.focusRing : Theme.separator
+                        }
+                    }
+                    GlyphButton {
+                        Layout.preferredWidth: 36
+                        Layout.preferredHeight: 36
+                        glyph: "plus"
+                        enabled: root.controlReady && exclusionInput.text.trim().length > 0
+                        accessibleName: "Add exclusion"
+                        onActivated: root.requestControl("add-exclusion", exclusionInput.text.trim(), -1)
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    visible: !root.controlReady && root.control.supported !== true
+                    text: "Exclusion editing is unavailable"
+                    color: Theme.textSecondary
+                    font.family: Design.fontText
+                    font.pixelSize: Design.typeCaption
+                }
+
+                ListView {
+                    id: exclusionList
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    model: root.exclusions
+                    spacing: Design.space2
+                    boundsBehavior: Flickable.StopAtBounds
+                    reuseItems: true
+                    ScrollBar.vertical: MinimalScrollBar {}
+
+                    delegate: Item {
+                        required property string modelData
+                        width: exclusionList.width
+                        height: 42
+
+                        Text {
+                            anchors.left: parent.left
+                            anchors.right: removeExclusion.left
+                            anchors.rightMargin: Design.space8
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData
+                            color: Theme.textPrimary
+                            font.family: Design.fontText
+                            font.pixelSize: Design.typeBody
+                            elide: Text.ElideRight
+                        }
+                        GlyphButton {
+                            id: removeExclusion
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 36
+                            height: 36
+                            glyph: "close"
+                            visible: root.control.supported === true
+                            enabled: root.controlReady
+                            accessibleName: "Remove " + modelData + " from exclusions"
+                            onActivated: root.requestControl("remove-exclusion", modelData, -1)
+                        }
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: Theme.separator
+                            opacity: 0.56
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                anchors.fill: parent
+                visible: root.section === "chain"
+                spacing: Design.space12
+
+                ColumnLayout {
+                    Layout.preferredWidth: 218
+                    Layout.minimumWidth: 218
+                    Layout.maximumWidth: 218
+                    Layout.fillHeight: true
+                    spacing: Design.space4
+
+                    TextInput {
+                        id: catalogSearch
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 34
+                        visible: root.addingEffect
+                        color: Theme.textPrimary
+                        selectionColor: Theme.selection
+                        selectedTextColor: Theme.envelopeOpaque
+                        font.family: Design.fontText
+                        font.pixelSize: Design.typeBody
+                        text: root.catalogQuery
+                        onTextEdited: root.catalogQuery = text
+                        Accessible.name: "Search effects"
+                    }
+
+                    ListView {
+                        id: catalogList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        visible: root.addingEffect
+                        clip: true
+                        model: root.catalog
+                        spacing: Design.space2
+                        reuseItems: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: MinimalScrollBar {}
+
+                        delegate: Item {
+                            required property string modelData
+                            width: catalogList.width
+                            height: 38
+                            HighlightableSurface {
+                                anchors.fill: parent
+                                interactive: root.controlReady
+                                hoverEnabled: root.controlReady
+                                baseColor: "transparent"
+                                cornerRadius: Design.radiusControl
+                                accessibleName: "Add " + modelData + " effect"
+                                onSurfaceActivated: root.requestControl("add-effect", modelData, -1)
+                            }
+                            Text {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.leftMargin: Design.space12
+                                anchors.rightMargin: Design.space8
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.replace(/_/g, " ").replace(/\b\w/g, letter => letter.toUpperCase())
+                                color: Theme.textPrimary
+                                font.family: Design.fontText
+                                font.pixelSize: Design.typeBody
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+
+                    ListView {
+                        id: chainList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        visible: !root.addingEffect
+                        clip: true
+                        model: root.chain
+                        spacing: Design.space2
+                        reuseItems: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: MinimalScrollBar {}
+
+                        delegate: Item {
+                            id: effectRow
+                            required property var modelData
+                            required property int index
+                            width: chainList.width
+                            height: 42
+
+                            HighlightableSurface {
+                                anchors.fill: parent
+                                selected: root.selectedPluginId === effectRow.modelData.id
+                                interactive: true
+                                hoverEnabled: true
+                                accentColor: Theme.textSecondary
+                                baseColor: "transparent"
+                                cornerRadius: Design.radiusControl
+                                accessibleName: effectRow.modelData.name + " effect"
+                                onSurfaceActivated: root.selectPlugin(effectRow.modelData.id)
+                            }
+                            Text {
+                                anchors.left: parent.left
+                                anchors.leftMargin: Design.space12
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 22
+                                text: String(effectRow.index + 1).padStart(2, "0")
+                                color: Theme.textTertiary
+                                font.family: Design.fontMono
+                                font.pixelSize: Design.typeCaption
+                            }
+                            Text {
+                                anchors.left: parent.left
+                                anchors.leftMargin: 42
+                                anchors.right: parent.right
+                                anchors.rightMargin: Design.space8
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: effectRow.modelData.name
+                                color: root.selectedPluginId === effectRow.modelData.id ? Theme.textPrimary : Theme.textSecondary
+                                font.family: Design.fontText
+                                font.pixelSize: Design.typeBody
+                                font.weight: root.selectedPluginId === effectRow.modelData.id ? Font.DemiBold : Font.Normal
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 34
+                        spacing: Design.space6
+                        GlyphButton {
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
+                            glyph: root.addingEffect ? "chevronLeft" : "plus"
+                            enabled: root.addingEffect || root.controlReady
+                            accessibleName: root.addingEffect ? "Back to effects" : "Add effect"
+                            onActivated: {
+                                root.addingEffect = !root.addingEffect;
+                                root.catalogQuery = "";
+                                if (root.addingEffect)
+                                    catalogSearch.forceActiveFocus();
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.addingEffect ? "Choose effect" : "Add effect"
+                            color: root.controlReady ? Theme.textSecondary : Theme.textTertiary
+                            font.family: Design.fontText
+                            font.pixelSize: Design.typeBody
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 1
+                    color: Theme.separator
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    Text {
+                        anchors.centerIn: parent
+                        visible: root.chain.length === 0
+                        text: root.effects.capability?.running ? "No effects in this chain" : "EasyEffects is unavailable"
+                        color: Theme.textSecondary
+                        font.family: Design.fontText
+                        font.pixelSize: Design.typeBody
+                    }
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        visible: root.selectedPlugin !== null
+                        spacing: Design.space4
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 40
+                            spacing: Design.space8
+                            Text {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                text: root.selectedPlugin?.name || ""
+                                color: Theme.textPrimary
+                                font.family: Design.fontText
+                                font.pixelSize: Design.typeTitle
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+                            ToggleSwitch {
+                                checked: root.values.bypass === false
+                                enabled: root.ready && root.values.bypass !== undefined
+                                accessibleName: (root.selectedPlugin?.name || "Effect") + " enabled"
+                                onToggled: checked => root.requestProperty("bypass", !checked)
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 32
+                            spacing: Design.space8
+                            GlyphButton {
+                                Layout.preferredWidth: 32
+                                Layout.preferredHeight: 32
+                                glyph: "chevronLeft"
+                                glyphRotation: 90
+                                enabled: root.controlReady && root.selectedPlugin?.order > 0
+                                accessibleName: "Move effect up"
+                                onActivated: root.requestControl("move-effect", root.selectedPlugin.instance, root.selectedPlugin.order - 1)
+                            }
+                            GlyphButton {
+                                Layout.preferredWidth: 32
+                                Layout.preferredHeight: 32
+                                glyph: "chevronLeft"
+                                glyphRotation: -90
+                                enabled: root.controlReady && root.selectedPlugin?.order < root.chain.length - 1
+                                accessibleName: "Move effect down"
+                                onActivated: root.requestControl("move-effect", root.selectedPlugin.instance, root.selectedPlugin.order + 1)
+                            }
+                            GlyphButton {
+                                Layout.preferredWidth: 32
+                                Layout.preferredHeight: 32
+                                glyph: "close"
+                                enabled: root.controlReady
+                                accessibleName: "Remove effect"
+                                onActivated: root.confirmRemove = true
+                            }
+                            Item {
+                                Layout.fillWidth: true
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 34
+                            visible: root.confirmRemove
+                            spacing: Design.space8
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Remove " + (root.selectedPlugin?.name || "effect") + "?"
+                                color: Theme.textPrimary
+                                font.family: Design.fontText
+                                font.pixelSize: Design.typeBody
+                                elide: Text.ElideRight
+                            }
+                            HighlightableSurface {
+                                Layout.preferredWidth: 56
+                                Layout.preferredHeight: 32
+                                baseColor: "transparent"
+                                accessibleName: "Cancel removal"
+                                onSurfaceActivated: root.confirmRemove = false
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Cancel"
+                                    color: Theme.textSecondary
+                                    font.family: Design.fontText
+                                    font.pixelSize: Design.typeCaption
+                                }
+                            }
+                            HighlightableSurface {
+                                Layout.preferredWidth: 58
+                                Layout.preferredHeight: 32
+                                baseColor: "transparent"
+                                accessibleName: "Confirm effect removal"
+                                onSurfaceActivated: {
+                                    if (root.requestControl("remove-effect", root.selectedPlugin.instance, -1))
+                                        root.confirmRemove = false;
+                                }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Remove"
+                                    color: Theme.danger
+                                    font.family: Design.fontText
+                                    font.pixelSize: Design.typeCaption
+                                }
+                            }
+                        }
+
+                        Flickable {
+                            id: detailScroll
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            contentWidth: width
+                            contentHeight: detailColumn.implicitHeight
+                            boundsBehavior: Flickable.StopAtBounds
+                            ScrollBar.vertical: MinimalScrollBar {}
+                            Column {
+                                id: detailColumn
+                                width: detailScroll.width - Design.space8
+                                spacing: Design.space2
+                                Repeater {
+                                    model: root.fields
+                                    AudioEffectParameterRow {
+                                        required property var modelData
+                                        width: detailColumn.width
+                                        field: modelData
+                                        value: root.values[modelData.name]
+                                        editingEnabled: root.ready
+                                        onEditRequested: (name, value) => root.requestProperty(name, value)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

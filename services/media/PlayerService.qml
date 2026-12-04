@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
+import qs.services.music
 import "MediaTime.js" as MediaTime
 
 Singleton {
@@ -11,7 +12,7 @@ Singleton {
 
     property var consumers: ({})
     property string selectedPlayerId: ""
-    readonly property var players: Mpris.players.values.filter(player => player.dbusName !== "org.mpris.MediaPlayer2.playerctld")
+    readonly property var players: Mpris.players.values.filter(player => player.dbusName !== "org.mpris.MediaPlayer2.playerctld").concat(MusicPlaybackService.hasTrack ? [MusicPlaybackService] : [])
     readonly property var activePlayer: players.find(player => player.dbusName === selectedPlayerId) || players.find(player => player.isPlaying) || players[0] || null
     readonly property bool playing: activePlayer?.isPlaying === true
     readonly property int consumerCount: Object.keys(consumers).length

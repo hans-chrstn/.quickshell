@@ -15,7 +15,7 @@ Item {
     signal presetRequested(string pipeline, string preset)
 
     readonly property var rows: AudioEffectsPresentationModel.rows(effects, pipeline)
-    readonly property real rowHeight: 50
+    readonly property real rowHeight: 44
     readonly property bool controlsReady: AudioEffectsPresentationModel.controlsReady(effects)
 
     function moveSelection(step) {
@@ -92,7 +92,7 @@ Item {
                 hoverEnabled: root.controlsReady
                 accentColor: Theme.textSecondary
                 baseColor: "transparent"
-                cornerRadius: 14
+                cornerRadius: Design.radiusControl
                 accessibleName: row.modelData.name + (row.modelData.active ? ", active" : "")
                 onSurfaceActivated: {
                     root.selectionRequested(row.modelData.name);
@@ -101,20 +101,20 @@ Item {
                 }
             }
 
-            IconMark {
+            Text {
                 anchors.left: parent.left
-                anchors.leftMargin: 8
+                anchors.leftMargin: Design.space12
                 anchors.verticalCenter: parent.verticalCenter
-                width: 34
-                height: 34
-                glyph: row.applying ? "repeat" : root.pipeline === "input" ? "microphone" : "volumeHigh"
-                glyphSize: 19
-                glyphColor: row.modelData.active || row.selected ? Theme.textPrimary : Theme.textSecondary
+                width: 22
+                text: String(row.index + 1).padStart(2, "0")
+                color: Theme.textTertiary
+                font.family: Design.fontMono
+                font.pixelSize: Design.typeCaption
             }
 
             Text {
                 anchors.left: parent.left
-                anchors.leftMargin: 54
+                anchors.leftMargin: 42
                 anchors.right: status.left
                 anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
@@ -132,15 +132,34 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
-                text: row.applying ? "Applying…" : row.modelData.active ? "Active" : ""
+                text: row.modelData.active && !row.applying ? "Active" : ""
                 color: Theme.textSecondary
                 font.family: Design.fontText
                 font.pixelSize: 10
             }
 
+            IslandGlyph {
+                anchors.right: parent.right
+                anchors.rightMargin: Design.space12
+                anchors.verticalCenter: parent.verticalCenter
+                width: 16
+                height: 16
+                visible: row.applying
+                name: "repeat"
+                glyphColor: Theme.textSecondary
+
+                NumberAnimation on rotation {
+                    from: 0
+                    to: 360
+                    duration: Design.motionTravelDuration * 5
+                    loops: Animation.Infinite
+                    running: row.applying && !Design.reducedMotion
+                }
+            }
+
             Rectangle {
                 anchors.left: parent.left
-                anchors.leftMargin: 54
+                anchors.leftMargin: 42
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 height: 1

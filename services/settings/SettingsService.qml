@@ -134,6 +134,18 @@ Singleton {
             ]
         },
         {
+            id: "music",
+            title: "Music",
+            subpages: [
+                {
+                    id: "music_sources",
+                    title: "Music Sources",
+                    desc: "Connect a music library",
+                    keywords: "navidrome subsonic server playlists albums tracks"
+                }
+            ]
+        },
+        {
             id: "analytics",
             title: "Analytics",
             subpages: [

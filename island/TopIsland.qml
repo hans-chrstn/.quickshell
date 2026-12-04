@@ -6,6 +6,7 @@ import qs.core
 import qs.services.launcher
 import qs.services.island
 import qs.services.media
+import qs.services.music
 import qs.services.settings
 import qs.services.shell
 import qs.services.time
@@ -38,12 +39,12 @@ FocusScope {
     readonly property bool expanded: routeState.expanded
     readonly property bool keyboardRequested: !hidden && (hover.hovered || !compact)
     readonly property int collapsedWidth: SettingsService.topIslandCompactWidth
-    readonly property int maximumExpandedHeight: Math.min(360, availableHeight - 30)
+    readonly property int maximumExpandedHeight: Math.min(MusicLibraryService.enabled ? 700 : 560, availableHeight - 30)
     readonly property real expansionProgress: displayPhase === "compact" ? 0 : 1
     readonly property Item blurTarget: surface
     readonly property real cornerRadius: surface.cornerRadius
     readonly property int targetWidth: Math.max(0, Math.min(availableWidth - 32, displayPhase === "compact" ? collapsedWidth : Math.round((displayPhase === "media" ? (displayExpanded ? 620 : 470) : displayExpanded ? 640 : 460) * SettingsService.topIslandExpandedScale / 100)))
-    readonly property int targetHeight: displayPhase === "compact" ? 64 : displayPhase === "media" ? (displayExpanded ? 326 : 190) : displayPhase === "notifications" ? (displayExpanded ? 540 : 286) : (displayExpanded ? 356 : 230)
+    readonly property int targetHeight: displayPhase === "compact" ? 64 : displayPhase === "media" ? (displayExpanded ? (MusicLibraryService.enabled ? Math.min(MusicLibraryService.connected ? 680 : 390, maximumExpandedHeight) : 326) : 190) : displayPhase === "notifications" ? (displayExpanded ? 540 : 286) : (displayExpanded ? 356 : 230)
 
     width: targetWidth
     height: targetHeight
@@ -280,6 +281,7 @@ FocusScope {
             sourceComponent: Component {
                 TopIslandMedia {
                     expanded: root.displayExpanded
+                    screenName: root.screenName
                 }
             }
         }

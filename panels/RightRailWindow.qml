@@ -18,8 +18,8 @@ PanelWindow {
     readonly property string screenName: screen?.name ?? ""
     readonly property bool editorOpen: bodyOpen && ControlCenterService.currentItem === "settings" && WallpaperEditorService.opened && WallpaperEditorService.targetScreenName === screenName
     readonly property real panelWidth: Math.min(screen?.width || 1920, Design.controlEditorBodyWidth + Design.controlRailWidth + Design.controlRailOuterGap * 2)
-    readonly property real bodyWidth: Math.max(0, Math.min(editorOpen ? Design.controlEditorBodyWidth : ControlCenterService.currentItem === "settings" ? Design.controlSettingsBodyWidth : Design.controlBodyWidth, (screen?.width || 1920) - Design.controlRailWidth - Design.controlRailOuterGap * 2))
-    readonly property real bodyHeight: Math.max(0, Math.min(editorOpen ? Design.controlEditorBodyHeight : ControlCenterService.currentItem === "settings" ? Design.controlSettingsBodyHeight : ControlCenterService.currentItem === "capture" ? CaptureService.regionEnabled ? Design.controlCaptureRegionBodyHeight : Design.controlCaptureBodyHeight : Design.controlBodyHeight, (screen?.height || 1080) - Design.space24 * 2))
+    readonly property real bodyWidth: Math.max(0, Math.min(editorOpen ? Design.controlEditorBodyWidth : ControlCenterService.activeItem?.preferredWidth || (ControlCenterService.currentItem === "settings" ? Design.controlSettingsBodyWidth : Design.controlBodyWidth), (screen?.width || 1920) - Design.controlRailWidth - Design.controlRailOuterGap * 2))
+    readonly property real bodyHeight: Math.max(0, Math.min(editorOpen ? Design.controlEditorBodyHeight : ControlCenterService.activeItem?.preferredHeight || (ControlCenterService.currentItem === "settings" ? Design.controlSettingsBodyHeight : ControlCenterService.currentItem === "capture" ? CaptureService.regionEnabled ? Design.controlCaptureRegionBodyHeight : Design.controlCaptureBodyHeight : Design.controlBodyHeight), (screen?.height || 1080) - Design.space24 * 2))
     readonly property real compactHeight: ControlCenterService.items.length * Design.controlRailButtonSize + (ControlCenterService.items.length - 1) * Design.controlRailItemGap + Design.space24
     readonly property bool bodyOpen: ControlCenterService.targetScreenName === screenName && ControlCenterService.opened
     property bool focusGrabEnabled: true
@@ -130,9 +130,10 @@ PanelWindow {
     }
 
     HyprlandFocusGrab {
-        active: root.bodyOpen && root.focusGrabEnabled
+        active: root.bodyOpen && root.focusGrabEnabled && !ControlCenterService.ipcPinned
         windows: [root]
-        onCleared: ControlCenterService.close()
+        onCleared: if (!ControlCenterService.ipcPinned)
+            ControlCenterService.close()
     }
 
     BackgroundEffect.blurRegion: Region {
@@ -183,7 +184,7 @@ PanelWindow {
         x: root.width - width - root.edgeOffset
         anchors.verticalCenter: parent.verticalCenter
         width: root.expandedGeometry ? root.bodyWidth + Design.controlRailWidth : Design.controlRailWidth
-        height: root.expandedGeometry ? root.bodyHeight : root.compactHeight
+        height: root.expandedGeometry ? Math.max(root.bodyHeight, root.compactHeight) : root.compactHeight
         cornerRadius: root.expandedGeometry ? Design.radiusWorkspace : Design.controlRailWidth / 2
         backdropAvailable: SettingsService.enableBlur
         emphasis: root.expandedGeometry ? 1 : 0
@@ -348,6 +349,7 @@ PanelWindow {
                         height: Design.controlRailButtonSize
                         glyph: modelData.glyph
                         accessibleName: modelData.name
+                        attention: modelData.attention || false
                         enabled: modelData.enabled
                         active: root.bodyOpen && ControlCenterService.currentItem === modelData.id
                         onActivated: {

@@ -10,6 +10,7 @@ Item {
     property string command: ""
     property string response: ""
     property bool expectResponse: false
+    property int maxResponseLength: 4096
 
     signal completed(int token, string command, string response)
     signal failed(int token, string code, string message)
@@ -36,7 +37,7 @@ Item {
         if (!busy || !expectResponse)
             return;
         response += String(value || "");
-        if (response.length > 4096) {
+        if (response.length > maxResponseLength) {
             fail("response-too-large", "The EasyEffects server response exceeded the safe limit.");
             return;
         }

@@ -30,6 +30,15 @@ TestCase {
         compare(EasyEffectsProtocol.activePresetQuery("output"), "get_last_loaded_preset:output");
         compare(EasyEffectsProtocol.activePresetQuery("source"), "");
         compare(EasyEffectsProtocol.loadPresetMutation("input", "Voice"), "load_preset:input:Voice");
+        compare(EasyEffectsProtocol.pluginPropertyCommand("get_property", "input", "equalizer#0", "inputGain"), "get_property:input:equalizer:0:inputGain");
+        compare(EasyEffectsProtocol.pluginPropertyCommand("set_property", "output", "compressor#2", "threshold", -18), "set_property:output:compressor:2:threshold:-18");
+        compare(EasyEffectsProtocol.pluginPropertyCommand("set_property", "input", "gate#0", "bypass", true), "set_property:input:gate:0:bypass:true");
+        compare(EasyEffectsProtocol.pluginPropertyCommand("set_property", "input", "gate#0", "bypass", "x:y"), "");
+        compare(EasyEffectsProtocol.pluginPropertyCommand("get_property", "output", "bad:plugin", "gain"), "");
+        compare(EasyEffectsProtocol.switchCommand("monitoring"), "get_microphone_monitoring");
+        compare(EasyEffectsProtocol.switchCommand("sharing", true), "audio_sharing:1");
+        compare(EasyEffectsProtocol.switchCommand("sharing", false), "audio_sharing:0");
+        compare(EasyEffectsProtocol.switchCommand("unknown", true), "");
     }
 
     function test_presetNamesRejectProtocolDelimitersAndControls() {

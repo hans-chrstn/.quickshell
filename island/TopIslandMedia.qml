@@ -4,10 +4,12 @@ import Quickshell.Services.Mpris
 import qs.components
 import qs.core
 import qs.services.media
+import qs.services.music
 
 Item {
     id: root
 
+    required property string screenName
     property bool expanded: false
     property var player: PlayerService.activePlayer
     property var availablePlayers: PlayerService.players
@@ -92,7 +94,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
-                    text: root.player?.trackArtist || (root.hasPlayer ? "Unknown artist" : "Open a media player")
+                    text: root.player?.trackArtist || (root.hasPlayer ? "Unknown artist" : MusicLibraryService.enabled && root.expanded ? "Choose a track below" : "Open a media player")
                     color: Theme.textSecondary
                     font.family: Design.fontText
                     font.pixelSize: Design.typeBody
@@ -236,6 +238,13 @@ Item {
             Item {
                 Layout.fillWidth: true
             }
+        }
+
+        MusicLibraryPanel {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: root.expanded && MusicLibraryService.enabled
+            screenName: root.screenName
         }
     }
 }

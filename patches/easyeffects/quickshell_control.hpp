@@ -1,0 +1,201 @@
+#pragma once
+
+#include "easyeffects_db_streaminputs.h"
+#include "easyeffects_db_streamoutputs.h"
+#include "pipeline_type.hpp"
+#include "tags_plugin_name.hpp"
+#include <QChar>
+#include <QString>
+#include <QStringList>
+#include <QUrl>
+#include <algorithm>
+#include <optional>
+
+namespace quickshell_control {
+
+inline auto pipeline(const QString &value) -> std::optional<PipelineType> {
+    if (value == QStringLiteral("input")) {
+        return PipelineType::input;
+    }
+    if (value == QStringLiteral("output")) {
+        return PipelineType::output;
+    }
+    return std::nullopt;
+}
+
+inline auto plugins(PipelineType value) -> QStringList {
+    return value == PipelineType::input ? DbStreamInputs::plugins() : DbStreamOutputs::plugins();
+}
+
+inline void set_plugins(PipelineType value, const QStringList &items) {
+    if (value == PipelineType::input) {
+        DbStreamInputs::setPlugins(items);
+    } else {
+        DbStreamOutputs::setPlugins(items);
+    }
+}
+
+inline auto persist_plugins(PipelineType value, const QStringList &before, const QStringList &after) -> bool {
+    set_plugins(value, after);
+    if (plugins(value) == after) {
+        return true;
+    }
+    set_plugins(value, before);
+    return false;
+}
+
+inline auto exclusions(PipelineType value) -> QStringList {
+    return value == PipelineType::input ? DbStreamInputs::blocklist() : DbStreamOutputs::blocklist();
+}
+
+inline void set_exclusions(PipelineType value, const QStringList &items) {
+    if (value == PipelineType::input) {
+        DbStreamInputs::setBlocklist(items);
+    } else {
+        DbStreamOutputs::setBlocklist(items);
+    }
+}
+
+inline auto persist_exclusions(PipelineType value, const QStringList &before, const QStringList &after) -> bool {
+    set_exclusions(value, after);
+    if (exclusions(value) == after) {
+        return true;
+    }
+    set_exclusions(value, before);
+    return false;
+}
+
+inline auto valid_exclusion(const QString &value) -> bool {
+    if (value.isEmpty() || value.size() > 128 || value.trimmed() != value) {
+        return false;
+    }
+    for (const auto ch : value) {
+        if (!ch.isPrint() || ch == QChar::ReplacementCharacter) {
+            return false;
+        }
+    }
+    return true;
+}
+
+inline auto response(const QString &command) -> QString {
+    const auto parts = command.split(u':');
+    const auto action = parts.value(0);
+    if (action == QStringLiteral("qs_capabilities") && parts.size() == 1) {
+        return QStringLiteral("qs-ee-v1:chain,exclusions");
+    }
+    if (action == QStringLiteral("qs_effect_catalog") && parts.size() == 1) {
+        return QStringLiteral("ok:") + tags::plugin_name::Model::self().getBaseNames().join(u',');
+    }
+    if (parts.size() < 2) {
+        return QStringLiteral("error:invalid-command");
+    }
+    const auto target = pipeline(parts.at(1));
+    if (!target.has_value()) {
+        return QStringLiteral("error:invalid-pipeline");
+    }
+    if (action == QStringLiteral("qs_effect_list") && parts.size() == 2) {
+        return QStringLiteral("ok:") + plugins(*target).join(u',');
+    }
+    if (action == QStringLiteral("qs_exclusion_list") && parts.size() == 2) {
+        QStringList encoded;
+        for (const auto &name : exclusions(*target)) {
+            encoded.append(QString::fromLatin1(QUrl::toPercentEncoding(name)));
+        }
+        return QStringLiteral("ok:") + encoded.join(u',');
+    }
+    if (action == QStringLiteral("qs_effect_add") && parts.size() == 3) {
+        const auto base = parts.at(2);
+        if (!tags::plugin_name::Model::self().getBaseNames().contains(base)) {
+            return QStringLiteral("error:unknown-effect");
+        }
+        auto chain = plugins(*target);
+        if (chain.size() >= 64) {
+            return QStringLiteral("error:chain-full");
+        }
+        int highestId = -1;
+        const auto prefix = base + u'#';
+        for (const auto &instance : chain) {
+            if (!instance.startsWith(prefix)) {
+                continue;
+            }
+            bool valid = false;
+            const auto id = instance.mid(prefix.size()).toInt(&valid);
+            if (valid) {
+                highestId = std::max(highestId, id);
+            }
+        }
+        if (highestId >= 999) {
+            return QStringLiteral("error:instance-limit");
+        }
+        const auto instance = base + u'#' + QString::number(highestId + 1);
+        const auto before = chain;
+        int position = chain.size();
+        const auto terminal =
+            QStringList{QStringLiteral("limiter"), QStringLiteral("maximizer"), QStringLiteral("level_meter")};
+        if (!terminal.contains(base) && !chain.isEmpty()) {
+            if (chain.last().startsWith(QStringLiteral("limiter#")) ||
+                chain.last().startsWith(QStringLiteral("maximizer#"))) {
+                position -= 1;
+            } else if (chain.last().startsWith(QStringLiteral("level_meter#"))) {
+                position -= 1;
+                if (position > 0 && (chain.at(position - 1).startsWith(QStringLiteral("limiter#")) ||
+                                     chain.at(position - 1).startsWith(QStringLiteral("maximizer#")))) {
+                    position -= 1;
+                }
+            }
+        }
+        chain.insert(position, instance);
+        return persist_plugins(*target, before, chain) ? QStringLiteral("ok:") + instance
+                                                       : QStringLiteral("error:write-unconfirmed");
+    }
+    if (action == QStringLiteral("qs_effect_remove") && parts.size() == 3) {
+        auto chain = plugins(*target);
+        const auto before = chain;
+        if (!chain.removeOne(parts.at(2))) {
+            return QStringLiteral("error:effect-missing");
+        }
+        return persist_plugins(*target, before, chain) ? QStringLiteral("ok:") + parts.at(2)
+                                                       : QStringLiteral("error:write-unconfirmed");
+    }
+    if (action == QStringLiteral("qs_effect_move") && parts.size() == 4) {
+        auto chain = plugins(*target);
+        const auto before = chain;
+        bool valid = false;
+        const auto position = parts.at(3).toInt(&valid);
+        if (!valid || position < 0 || position >= chain.size()) {
+            return QStringLiteral("error:invalid-position");
+        }
+        const auto oldPosition = chain.indexOf(parts.at(2));
+        if (oldPosition < 0) {
+            return QStringLiteral("error:effect-missing");
+        }
+        chain.move(oldPosition, position);
+        return persist_plugins(*target, before, chain) ? QStringLiteral("ok:") + parts.at(2)
+                                                       : QStringLiteral("error:write-unconfirmed");
+    }
+    if ((action == QStringLiteral("qs_exclusion_add") || action == QStringLiteral("qs_exclusion_remove")) &&
+        parts.size() == 3) {
+        const auto name = QUrl::fromPercentEncoding(parts.at(2).toUtf8());
+        if (!valid_exclusion(name)) {
+            return QStringLiteral("error:invalid-exclusion");
+        }
+        auto items = exclusions(*target);
+        const auto before = items;
+        if (action == QStringLiteral("qs_exclusion_add")) {
+            if (items.contains(name)) {
+                return QStringLiteral("ok:") + parts.at(2);
+            }
+            if (items.size() >= 128) {
+                return QStringLiteral("error:exclusion-limit");
+            }
+            items.append(name);
+        } else if (!items.removeOne(name)) {
+            return QStringLiteral("error:exclusion-missing");
+        }
+        return persist_exclusions(*target, before, items) ? QStringLiteral("ok:") + parts.at(2)
+                                                          : QStringLiteral("error:write-unconfirmed");
+    }
+    return QStringLiteral("error:invalid-command");
+}
+
+} // namespace quickshell_control

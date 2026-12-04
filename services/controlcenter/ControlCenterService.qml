@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import qs.core
 import qs.services
 import qs.services.audio
 import qs.services.bluetooth
@@ -10,12 +11,15 @@ import qs.services.network
 import qs.services.settings
 import qs.services.session
 import qs.services.shell
+import qs.services.tray
 import qs.services.wallpaper.projects
 
 Singleton {
     id: root
 
+    signal trayMenuRequested(string itemId)
     property bool opened: false
+    property bool ipcPinned: false
     property bool closing: false
     property bool switchingItem: false
     property string currentItem: ""
@@ -26,6 +30,8 @@ Singleton {
             glyph: "volumeHigh",
             name: "Audio",
             enabled: true,
+            preferredWidth: Design.controlAudioBodyWidth,
+            preferredHeight: Design.controlAudioBodyHeight,
             pageSource: Qt.resolvedUrl("../../controlcenter/ControlCenterAudioPage.qml"),
             restorationSource: "AudioPanelService and AudioService",
             activate: screenName => AudioPanelService.open(screenName),
@@ -67,6 +73,17 @@ Singleton {
             activate: screenName => CaptureService.selectScreen(screenName)
         },
         {
+            id: "tray",
+            glyph: "tray",
+            name: "Tray",
+            enabled: true,
+            attention: TrayService.attentionCount > 0,
+            preferredWidth: 440,
+            preferredHeight: Math.min(480, Math.max(380, 94 + TrayService.count * 64)),
+            pageSource: Qt.resolvedUrl("../../controlcenter/ControlCenterTrayPage.qml"),
+            restorationSource: "SystemTray items"
+        },
+        {
             id: "lock",
             glyph: "lock",
             name: "Lock",
@@ -75,11 +92,12 @@ Singleton {
     ]
     readonly property var activeItem: items.find(item => item.id === currentItem) || null
 
-    function openItem(itemId, preferredScreenName) {
+    function openItem(itemId, preferredScreenName, pinned = false) {
         const item = items.find(record => record.id === itemId && record.enabled);
         const screenName = ScreenService.resolve(preferredScreenName || "");
         if (!item || !screenName)
             return false;
+        ipcPinned = pinned === true;
         if (item.id === "lock") {
             const locked = LockController.lock();
             if (locked)
@@ -89,6 +107,7 @@ Singleton {
         const previous = activeItem;
         switchingItem = true;
         if (item.activate && item.activate(screenName) === false) {
+            ipcPinned = false;
             switchingItem = false;
             return false;
         }
@@ -105,6 +124,18 @@ Singleton {
         return true;
     }
 
+    function openPinnedItem(itemId, preferredScreenName) {
+        return openItem(itemId, preferredScreenName, true);
+    }
+
+    function openTrayMenu(itemId) {
+        const item = TrayService.items.find(candidate => candidate.id === itemId && candidate.hasMenu);
+        if (!opened || currentItem !== "tray" || !item)
+            return false;
+        trayMenuRequested(itemId);
+        return true;
+    }
+
     function close() {
         if (!opened || closing)
             return false;
@@ -114,6 +145,7 @@ Singleton {
         if (activeItem?.deactivate)
             activeItem.deactivate();
         opened = false;
+        ipcPinned = false;
         closing = true;
         switchingItem = false;
         TransientUiCoordinator.select(targetScreenName, "control-center", "");
@@ -124,6 +156,7 @@ Singleton {
         if (switchingItem)
             return;
         if (externalOpened) {
+            ipcPinned = false;
             currentItem = itemId;
             targetScreenName = externalScreenName;
             closing = false;
@@ -131,6 +164,7 @@ Singleton {
             TransientUiCoordinator.select(targetScreenName, "control-center", itemId);
         } else if (currentItem === itemId && opened) {
             opened = false;
+            ipcPinned = false;
             closing = externalClosing;
             TransientUiCoordinator.select(targetScreenName, "control-center", "");
         } else if (!externalClosing && !opened && currentItem === itemId) {
@@ -143,6 +177,7 @@ Singleton {
     function snapshot() {
         return {
             opened: opened,
+            ipcPinned: ipcPinned,
             closing: closing,
             currentItem: currentItem,
             targetScreenName: targetScreenName,

@@ -10,7 +10,7 @@ Singleton {
 
     property var consumers: ({})
     readonly property int consumerCount: Object.keys(consumers).length
-    readonly property bool providerBusy: providerLoader.item?.busy === true
+    readonly property bool providerBusy: providerLoader.item?.busy === true || providerLoader.item?.controlBusy === true
     readonly property bool requested: consumerCount > 0 || providerBusy
     readonly property bool loaded: providerLoader.loaded
     readonly property string state: providerLoader.item?.state || "unloaded"
@@ -58,6 +58,44 @@ Singleton {
         return providerLoader.item.loadPreset(pipeline, preset);
     }
 
+    function queryPlugin(id) {
+        if (!providerLoader.item)
+            return rejection("provider-unloaded", "Open the Effects page before inspecting an effect.");
+        return providerLoader.item.queryPlugin(id);
+    }
+
+    function setPluginProperty(id, propertyName, value) {
+        if (!providerLoader.item)
+            return rejection("provider-unloaded", "Open the Effects page before changing an effect.");
+        return providerLoader.item.setPluginProperty(id, propertyName, value);
+    }
+
+    function setSwitch(name, enabled) {
+        if (!providerLoader.item)
+            return rejection("provider-unloaded", "Open the Effects page before changing EasyEffects controls.");
+        return providerLoader.item.setSwitch(name, enabled);
+    }
+
+    function addEffect(pipeline, effect) {
+        return providerLoader.item?.addEffect(pipeline, effect) || rejection("provider-unloaded", "Open the Effects page before adding an effect.");
+    }
+
+    function removeEffect(pipeline, instance) {
+        return providerLoader.item?.removeEffect(pipeline, instance) || rejection("provider-unloaded", "Open the Effects page before removing an effect.");
+    }
+
+    function moveEffect(pipeline, instance, position) {
+        return providerLoader.item?.moveEffect(pipeline, instance, position) || rejection("provider-unloaded", "Open the Effects page before moving an effect.");
+    }
+
+    function addExclusion(pipeline, name) {
+        return providerLoader.item?.addExclusion(pipeline, name) || rejection("provider-unloaded", "Open the Effects page before excluding an app.");
+    }
+
+    function removeExclusion(pipeline, name) {
+        return providerLoader.item?.removeExclusion(pipeline, name) || rejection("provider-unloaded", "Open the Effects page before removing an exclusion.");
+    }
+
     function rejection(code, message) {
         return {
             accepted: false,
@@ -78,6 +116,10 @@ Singleton {
                 socketPath: "",
                 bypassed: false,
                 bypassKnown: false,
+                monitoring: false,
+                monitoringKnown: false,
+                sharing: false,
+                sharingKnown: false,
                 output: {
                     presets: [],
                     activePreset: "",
@@ -88,6 +130,24 @@ Singleton {
                     activePreset: "",
                     activePresetKnown: false
                 },
+                chains: {
+                    input: [],
+                    output: []
+                },
+                control: {
+                    supported: false,
+                    ready: false,
+                    state: "unloaded",
+                    catalog: [],
+                    exclusions: {
+                        input: [],
+                        output: []
+                    },
+                    busy: false,
+                    lastResult: null
+                },
+                selectedPluginId: "",
+                selectedPluginValues: ({}),
                 operation: null,
                 lastResult: null
             });
