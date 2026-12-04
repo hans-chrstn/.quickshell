@@ -25,7 +25,8 @@ Item {
     readonly property var effects: AudioService.effects
     readonly property var control: effects?.control || ({})
     readonly property bool controlReady: control.supported === true && control.ready === true && !effects.busy
-    readonly property var catalog: (control.catalog || []).filter(name => name.toLowerCase().includes(catalogQuery.toLowerCase())).slice(0, 64)
+    readonly property var sourceCatalog: Array.isArray(control.catalog) && control.catalog.length > 0 ? control.catalog : ChainModel.effectCatalog()
+    readonly property var catalog: ChainModel.searchEffects(sourceCatalog, catalogQuery)
     readonly property var exclusions: control.exclusions?.[pipeline] || []
     readonly property var chain: effects?.chains?.[pipeline] || []
     readonly property var selectedPlugin: (Array.isArray(chain) ? chain : []).find(plugin => plugin.id === selectedPluginId) || null
@@ -108,8 +109,6 @@ Item {
     }
 
     function requestControl(kind, value, position) {
-        if (!controlReady)
-            return false;
         let result;
         if (kind === "add-effect")
             result = AudioService.addEffectsPlugin(pipeline, value);
@@ -219,6 +218,17 @@ Item {
                 exclusionInput.text = "";
             if (result?.accepted === false)
                 NotificationService.showError("Effects request failed", String(result?.message || "EasyEffects did not confirm the change."), AudioPanelService.targetScreenName, "audio-effects-result", "Sound");
+        }
+    }
+
+    Connections {
+        target: AudioPanelService
+
+        function onEffectsCatalogRequested(open) {
+            root.addingEffect = open;
+            root.catalogQuery = "";
+            if (open)
+                Qt.callLater(() => catalogSearch.forceActiveFocus());
         }
     }
 
@@ -495,25 +505,49 @@ Item {
                 spacing: Design.space12
 
                 ColumnLayout {
-                    Layout.preferredWidth: 218
+                    Layout.fillWidth: root.addingEffect
+                    Layout.preferredWidth: root.addingEffect ? root.width - Design.space24 : 218
                     Layout.minimumWidth: 218
-                    Layout.maximumWidth: 218
+                    Layout.maximumWidth: root.addingEffect ? root.width : 218
                     Layout.fillHeight: true
                     spacing: Design.space4
 
-                    TextInput {
-                        id: catalogSearch
+                    Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 34
                         visible: root.addingEffect
-                        color: Theme.textPrimary
-                        selectionColor: Theme.selection
-                        selectedTextColor: Theme.envelopeOpaque
-                        font.family: Design.fontText
-                        font.pixelSize: Design.typeBody
-                        text: root.catalogQuery
-                        onTextEdited: root.catalogQuery = text
-                        Accessible.name: "Search effects"
+
+                        TextInput {
+                            id: catalogSearch
+                            anchors.fill: parent
+                            verticalAlignment: TextInput.AlignVCenter
+                            color: Theme.textPrimary
+                            selectionColor: Theme.selection
+                            selectedTextColor: Theme.envelopeOpaque
+                            font.family: Design.fontText
+                            font.pixelSize: Design.typeBody
+                            text: root.catalogQuery
+                            onTextEdited: root.catalogQuery = text
+                            Accessible.name: "Search effects"
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: catalogSearch.text.length === 0
+                            enabled: false
+                            text: "Search " + root.sourceCatalog.length + " effects"
+                            color: Theme.textTertiary
+                            font.family: Design.fontText
+                            font.pixelSize: Design.typeBody
+                        }
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: catalogSearch.activeFocus ? Theme.focusRing : Theme.separator
+                        }
                     }
 
                     ListView {
@@ -534,26 +568,45 @@ Item {
                             height: 38
                             HighlightableSurface {
                                 anchors.fill: parent
-                                interactive: root.controlReady
-                                hoverEnabled: root.controlReady
+                                interactive: true
+                                hoverEnabled: true
                                 baseColor: "transparent"
                                 cornerRadius: Design.radiusControl
-                                accessibleName: "Add " + modelData + " effect"
+                                accessibleName: "Add " + ChainModel.pluginName(modelData) + " effect"
                                 onSurfaceActivated: root.requestControl("add-effect", modelData, -1)
                             }
                             Text {
                                 anchors.left: parent.left
-                                anchors.right: parent.right
+                                anchors.right: addEffectGlyph.left
                                 anchors.leftMargin: Design.space12
                                 anchors.rightMargin: Design.space8
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: modelData.replace(/_/g, " ").replace(/\b\w/g, letter => letter.toUpperCase())
+                                text: ChainModel.pluginName(modelData)
                                 color: Theme.textPrimary
                                 font.family: Design.fontText
                                 font.pixelSize: Design.typeBody
                                 elide: Text.ElideRight
                             }
+                            IslandGlyph {
+                                id: addEffectGlyph
+                                anchors.right: parent.right
+                                anchors.rightMargin: Design.space12
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 16
+                                height: 16
+                                name: "plus"
+                                glyphColor: root.controlReady ? Theme.textSecondary : Theme.textTertiary
+                            }
                         }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.addingEffect && root.catalog.length === 0
+                        text: "No matching effects"
+                        color: Theme.textSecondary
+                        font.family: Design.fontText
+                        font.pixelSize: Design.typeBody
                     }
 
                     ListView {
@@ -620,7 +673,6 @@ Item {
                             Layout.preferredWidth: 34
                             Layout.preferredHeight: 34
                             glyph: root.addingEffect ? "chevronLeft" : "plus"
-                            enabled: root.addingEffect || root.controlReady
                             accessibleName: root.addingEffect ? "Back to effects" : "Add effect"
                             onActivated: {
                                 root.addingEffect = !root.addingEffect;
@@ -631,10 +683,11 @@ Item {
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: root.addingEffect ? "Choose effect" : "Add effect"
-                            color: root.controlReady ? Theme.textSecondary : Theme.textTertiary
+                            text: root.addingEffect ? root.controlReady ? "Choose effect" : "Adding unavailable with this EasyEffects service" : "Add effect"
+                            color: Theme.textSecondary
                             font.family: Design.fontText
                             font.pixelSize: Design.typeBody
+                            elide: Text.ElideRight
                         }
                     }
                 }
@@ -642,12 +695,14 @@ Item {
                 Rectangle {
                     Layout.fillHeight: true
                     Layout.preferredWidth: 1
+                    visible: !root.addingEffect
                     color: Theme.separator
                 }
 
                 Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    visible: !root.addingEffect
 
                     Text {
                         anchors.centerIn: parent

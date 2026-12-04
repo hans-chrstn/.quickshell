@@ -26,6 +26,17 @@ TestCase {
         verify(ChainModel.sameProperty(1.5, 1.50000001, "double"));
     }
 
+    function test_effectCatalogMatchesPinnedEasyEffectsSource() {
+        const catalog = ChainModel.effectCatalog();
+        compare(catalog.length, 33);
+        verify(catalog.includes("deepfilternet"));
+        verify(catalog.includes("voice_suppressor"));
+        compare(ChainModel.pluginName("deepfilternet"), "Deep Noise Remover");
+        compare(ChainModel.pluginName("rnnoise"), "Noise Reduction");
+        compare(ChainModel.searchEffects(catalog, "noise"), ["deepfilternet", "rnnoise"]);
+        compare(ChainModel.searchEffects(catalog, "bass"), ["bass_enhancer", "bass_loudness"]);
+    }
+
     function test_readOnlyExclusionsFromStockConfiguration() {
         const parsed = ChainModel.exclusionsFromConfig("[StreamInputs]\nblocklist=Mic,Firefox\n[StreamOutputs]\nblocklist=quickshell,Chromium,quickshell\n");
         compare(parsed.input, ["Mic", "Firefox"]);

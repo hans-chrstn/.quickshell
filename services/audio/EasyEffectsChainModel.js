@@ -13,6 +13,31 @@ const fields = {
     rnnoise: [numberField("vadThres", "Voice threshold", "%"), numberField("wet", "Wet", "dB"), numberField("release", "Release", "ms")]
 };
 
+const effectIds = ["autogain", "autotune", "harmonizer", "bass_enhancer", "bass_loudness", "compressor", "convolver", "crossfeed", "crosstalk_canceller", "crusher", "crystalizer", "deepfilternet", "deesser", "delay", "echo_canceller", "equalizer", "midside_equalizer", "exciter", "expander", "filter", "gate", "level_meter", "limiter", "loudness", "maximizer", "multiband_compressor", "multiband_gate", "pitch", "reverb", "rnnoise", "speex", "stereo_tools", "voice_suppressor"];
+
+const effectNames = {
+    crosstalk_canceller: "Crosstalk Canceller",
+    deepfilternet: "Deep Noise Remover",
+    deesser: "Deesser",
+    echo_canceller: "Echo Canceller",
+    level_meter: "Level Meter",
+    midside_equalizer: "Mid-Side Equalizer",
+    reverb: "Reverberation",
+    rnnoise: "Noise Reduction",
+    speex: "Speech Processor",
+    stereo_tools: "Stereo Tools",
+    voice_suppressor: "Voice Suppressor"
+};
+
+function effectCatalog() {
+    return effectIds.slice();
+}
+
+function searchEffects(catalog, query) {
+    const needle = String(query || "").trim().toLowerCase();
+    return (Array.isArray(catalog) ? catalog : []).filter(id => id.toLowerCase().includes(needle) || pluginName(id).toLowerCase().includes(needle)).sort((left, right) => pluginName(left).localeCompare(pluginName(right))).slice(0, 64);
+}
+
 function numberField(name, label, unit, integral) {
     return {
         name: name,
@@ -32,8 +57,8 @@ function boolField(name, label) {
 }
 
 function pluginName(pluginId) {
-    if (pluginId === "rnnoise")
-        return "Noise reduction";
+    if (effectNames[pluginId])
+        return effectNames[pluginId];
     return String(pluginId || "").split("_").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
 

@@ -8,6 +8,7 @@ import qs.services
 Singleton {
     id: root
 
+    signal effectsCatalogRequested(bool open)
     property bool opened: false
     property bool closing: false
     property string targetScreenName: ""
@@ -67,6 +68,13 @@ Singleton {
         if (!["output", "input"].includes(requested) || requested === effectsPipeline)
             return false;
         effectsPipeline = requested;
+        return true;
+    }
+
+    function showEffectsCatalog(open) {
+        if (!opened || currentPage !== "effects" || effectsSection !== "chain")
+            return false;
+        effectsCatalogRequested(open === true);
         return true;
     }
 

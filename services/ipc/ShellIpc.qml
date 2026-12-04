@@ -338,6 +338,9 @@ IpcHandler {
     function audioEffectsSelectPipeline(pipeline: string): bool {
         return AudioPanelService.selectEffectsPipeline(pipeline);
     }
+    function audioEffectsCatalogOpen(open: bool): bool {
+        return AudioPanelService.showEffectsCatalog(open);
+    }
     function audioScenesStatus(): string {
         return JsonFormat.stringify(AudioService.audioScenesStatus());
     }
