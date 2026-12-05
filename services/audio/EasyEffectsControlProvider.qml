@@ -21,6 +21,11 @@ Item {
             input: [],
             output: []
         })
+    property bool outputRouteSupported: false
+    property var outputRoute: ({
+            followDefault: false,
+            device: ""
+        })
     property var lastResult: null
 
     signal resultOccurred(var result)
@@ -53,6 +58,11 @@ Item {
         exclusions = ({
                 input: [],
                 output: []
+            });
+        outputRouteSupported = false;
+        outputRoute = ({
+                followDefault: false,
+                device: ""
             });
     }
 
@@ -121,6 +131,34 @@ Item {
         });
     }
 
+    function setOutputRoute(value) {
+        if (!supported || !inventoryReady || !enabled || !outputRouteSupported)
+            return reply(false, "extension-unavailable", "Output routing requires the updated EasyEffects service.");
+        if (busy)
+            return reply(false, "busy", "Another EasyEffects control is still active.");
+        const command = ControlModel.outputRouteCommand(value);
+        if (!command)
+            return reply(false, "invalid-request", "Choose an available output device.");
+        sequence += 1;
+        busy = true;
+        state = "mutating";
+        operation = {
+            kind: "output-route",
+            stage: "mutating-route",
+            pipeline: "output",
+            value: value,
+            before: Object.assign({}, outputRoute)
+        };
+        if (!request(command)) {
+            fail("request-unavailable", "The output route could not start.");
+            return reply(false, "request-unavailable", "The output route could not start.");
+        }
+        return reply(true, "accepted", "", {
+            kind: "output-route",
+            pipeline: "output"
+        });
+    }
+
     function finish(accepted, code, message) {
         const previous = operation;
         const result = reply(accepted, code, message, {
@@ -167,6 +205,21 @@ Item {
                 nextRefresh("catalog", "qs_effect_catalog");
                 return;
             }
+            if (current.stage === "output-route") {
+                const parsedRoute = ControlModel.parseOutputRoute(responseText);
+                if (parsedRoute.accepted) {
+                    outputRouteSupported = true;
+                    outputRoute = {
+                        followDefault: parsedRoute.followDefault,
+                        device: parsedRoute.device
+                    };
+                } else {
+                    outputRouteSupported = false;
+                }
+                inventoryReady = true;
+                finish(true, "refreshed", "");
+                return;
+            }
             const listKind = current.stage === "catalog" ? "catalog" : current.stage.startsWith("effects") ? "effects" : "exclusions";
             const parsed = ControlModel.parseList(responseText, listKind);
             if (!parsed.accepted) {
@@ -195,9 +248,34 @@ Item {
                 exclusions = Object.assign({}, exclusions, {
                     output: parsed.items
                 });
-                inventoryReady = true;
-                finish(true, "refreshed", "");
+                nextRefresh("output-route", "qs_output_route");
             }
+            return;
+        }
+        if (current.stage === "mutating-route") {
+            const result = ControlModel.parseResponse(responseText);
+            if (!result.accepted || result.code !== "ok") {
+                fail(result.code, "EasyEffects rejected the output route.");
+                return;
+            }
+            operation = Object.assign({}, current, {
+                stage: "confirming-route"
+            });
+            if (!request("qs_output_route"))
+                fail("request-unavailable", "The output route could not be confirmed.");
+            return;
+        }
+        if (current.stage === "confirming-route") {
+            const route = ControlModel.parseOutputRoute(responseText);
+            if (!route.accepted || route.followDefault !== (current.value === "default") || current.value !== "default" && route.device !== current.value) {
+                fail("mismatch", "EasyEffects did not confirm the output route.");
+                return;
+            }
+            outputRoute = {
+                followDefault: route.followDefault,
+                device: route.device
+            };
+            finish(true, "confirmed", "");
             return;
         }
         if (current.stage === "mutating") {

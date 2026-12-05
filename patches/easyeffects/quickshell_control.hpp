@@ -3,6 +3,7 @@
 #include "easyeffects_db_streaminputs.h"
 #include "easyeffects_db_streamoutputs.h"
 #include "pipeline_type.hpp"
+#include "pw_manager.hpp"
 #include "tags_plugin_name.hpp"
 #include <QChar>
 #include <QString>
@@ -80,6 +81,42 @@ inline auto valid_exclusion(const QString &value) -> bool {
 inline auto response(const QString &command) -> QString {
     const auto parts = command.split(u':');
     const auto action = parts.value(0);
+    if (action == QStringLiteral("qs_output_route") && parts.size() == 1) {
+        return QStringLiteral("ok:") + (DbStreamOutputs::useDefaultOutputDevice() ? u'1' : u'0') + u':' +
+               QString::fromLatin1(QUrl::toPercentEncoding(DbStreamOutputs::outputDevice()));
+    }
+    if (action == QStringLiteral("qs_output_follow") && parts.size() == 2 && parts.at(1) == QStringLiteral("1")) {
+        const auto beforeFollow = DbStreamOutputs::useDefaultOutputDevice();
+        const auto beforeDevice = DbStreamOutputs::outputDevice();
+        DbStreamOutputs::setUseDefaultOutputDevice(true);
+        if (DbStreamOutputs::useDefaultOutputDevice()) {
+            return QStringLiteral("ok:1");
+        }
+        DbStreamOutputs::setOutputDevice(beforeDevice);
+        DbStreamOutputs::setUseDefaultOutputDevice(beforeFollow);
+        return QStringLiteral("error:write-unconfirmed");
+    }
+    if (action == QStringLiteral("qs_output_target") && parts.size() == 2) {
+        const auto name = QUrl::fromPercentEncoding(parts.at(1).toUtf8());
+        if (name.isEmpty() || name.size() > 256 || name.trimmed() != name) {
+            return QStringLiteral("error:invalid-device");
+        }
+        const auto node = pw::Manager::self().model_nodes.get_node_by_name(name);
+        if (node.serial == SPA_ID_INVALID || node.media_class != QStringLiteral("Audio/Sink") ||
+            node.name == QStringLiteral("easyeffects_sink")) {
+            return QStringLiteral("error:device-unavailable");
+        }
+        const auto beforeFollow = DbStreamOutputs::useDefaultOutputDevice();
+        const auto beforeDevice = DbStreamOutputs::outputDevice();
+        DbStreamOutputs::setUseDefaultOutputDevice(false);
+        DbStreamOutputs::setOutputDevice(name);
+        if (!DbStreamOutputs::useDefaultOutputDevice() && DbStreamOutputs::outputDevice() == name) {
+            return QStringLiteral("ok:") + parts.at(1);
+        }
+        DbStreamOutputs::setOutputDevice(beforeDevice);
+        DbStreamOutputs::setUseDefaultOutputDevice(beforeFollow);
+        return QStringLiteral("error:write-unconfirmed");
+    }
     if (action == QStringLiteral("qs_capabilities") && parts.size() == 1) {
         return QStringLiteral("qs-ee-v1:chain,exclusions");
     }

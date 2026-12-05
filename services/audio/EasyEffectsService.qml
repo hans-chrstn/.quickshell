@@ -58,10 +58,10 @@ Singleton {
         return providerLoader.item.loadPreset(pipeline, preset);
     }
 
-    function queryPlugin(id) {
+    function queryPlugin(id, page, band, channel) {
         if (!providerLoader.item)
             return rejection("provider-unloaded", "Open the Effects page before inspecting an effect.");
-        return providerLoader.item.queryPlugin(id);
+        return providerLoader.item.queryPlugin(id, page, band, channel);
     }
 
     function setPluginProperty(id, propertyName, value) {
@@ -94,6 +94,10 @@ Singleton {
 
     function removeExclusion(pipeline, name) {
         return providerLoader.item?.removeExclusion(pipeline, name) || rejection("provider-unloaded", "Open the Effects page before removing an exclusion.");
+    }
+
+    function setOutputRoute(value) {
+        return providerLoader.item?.setOutputRoute(value) || rejection("provider-unloaded", "Open the Effects page before changing the output route.");
     }
 
     function rejection(code, message) {
@@ -143,11 +147,21 @@ Singleton {
                         input: [],
                         output: []
                     },
+                    outputRouteSupported: false,
+                    outputRoute: {
+                        followDefault: false,
+                        device: ""
+                    },
                     busy: false,
                     lastResult: null
                 },
                 selectedPluginId: "",
                 selectedPluginValues: ({}),
+                selectedPluginFields: [],
+                selectedPluginFieldCount: 0,
+                selectedPluginPage: -1,
+                selectedPluginBand: -1,
+                selectedPluginChannel: "",
                 operation: null,
                 lastResult: null
             });

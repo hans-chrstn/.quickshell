@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import qs.core
 import qs.components.menus
+import qs.components.scrolling
 
 Popup {
     id: root
@@ -10,6 +11,8 @@ Popup {
     property int currentIndex: -1
     property Item returnFocusItem: null
     property bool originRight: true
+    property int preferredIndex: -1
+    property int maxHeight: 0
     signal actionTriggered(string actionId)
 
     function firstEnabledIndex() {
@@ -17,6 +20,20 @@ Popup {
             if (actions[index]?.enabled !== false)
                 return index;
         return -1;
+    }
+
+    function initialIndex() {
+        return preferredIndex >= 0 && preferredIndex < actions.length && actions[preferredIndex]?.enabled !== false ? preferredIndex : firstEnabledIndex();
+    }
+
+    function revealSelection() {
+        const row = actionRepeater.itemAt(currentIndex);
+        if (!row)
+            return;
+        if (row.y < menuScroll.contentY)
+            menuScroll.contentY = row.y;
+        else if (row.y + row.height > menuScroll.contentY + menuScroll.height)
+            menuScroll.contentY = row.y + row.height - menuScroll.height;
     }
 
     function moveSelection(direction) {
@@ -54,7 +71,7 @@ Popup {
         const anchorY = Number.isFinite(localY) ? localY : sourceItem.height + 8;
         const point = sourceItem.mapToItem(parent, anchorX, anchorY);
         returnFocusItem = sourceItem;
-        currentIndex = firstEnabledIndex();
+        currentIndex = initialIndex();
         x = Math.max(8, Math.min(point.x, parent.width - implicitWidth - 8));
         y = Math.max(8, Math.min(point.y, parent.height - implicitHeight - 8));
         originRight = point.x >= x + implicitWidth / 2;
@@ -68,7 +85,7 @@ Popup {
     padding: 6
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     implicitWidth: 214
-    implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
+    implicitHeight: Math.min(menuColumn.implicitHeight + topPadding + bottomPadding, maxHeight > 0 ? maxHeight : Infinity)
     transformOrigin: originRight ? Item.TopRight : Item.TopLeft
 
     onClosed: {
@@ -78,9 +95,13 @@ Popup {
         returnFocusItem = null;
     }
     onOpened: {
-        currentIndex = firstEnabledIndex();
-        Qt.callLater(() => contentItem.forceActiveFocus());
+        currentIndex = initialIndex();
+        Qt.callLater(() => {
+            contentItem.forceActiveFocus();
+            revealSelection();
+        });
     }
+    onCurrentIndexChanged: Qt.callLater(revealSelection)
 
     enter: Transition {
         ParallelAnimation {
@@ -125,8 +146,14 @@ Popup {
         border.color: Theme.separatorStrong
     }
 
-    contentItem: Column {
+    contentItem: Flickable {
+        id: menuScroll
         focus: true
+        clip: true
+        contentWidth: width
+        contentHeight: menuColumn.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: MinimalScrollBar {}
 
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Down) {
@@ -147,17 +174,23 @@ Popup {
             }
         }
 
-        Repeater {
-            model: root.actions
+        Column {
+            id: menuColumn
+            width: menuScroll.width
 
-            ContextMenuItem {
-                required property var modelData
-                required property int index
-                width: parent.width
-                action: modelData
-                highlighted: root.currentIndex === index
-                onHovered: root.currentIndex = index
-                onTriggered: root.trigger(index)
+            Repeater {
+                id: actionRepeater
+                model: root.actions
+
+                ContextMenuItem {
+                    required property var modelData
+                    required property int index
+                    width: menuColumn.width
+                    action: modelData
+                    highlighted: root.currentIndex === index
+                    onHovered: root.currentIndex = index
+                    onTriggered: root.trigger(index)
+                }
             }
         }
     }

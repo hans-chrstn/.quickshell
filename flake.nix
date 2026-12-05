@@ -83,6 +83,57 @@
             ];
             dontWrapQtApps = true;
           };
+          fileChooserPortal = pkgs.stdenv.mkDerivation {
+            pname = "inspire-filechooser-portal";
+            version = "0.1.0";
+            src = ./plugins/filechooser;
+            nativeBuildInputs = [
+              pkgs.cmake
+              pkgs.ninja
+            ];
+            buildInputs = [ pkgs.qt6.qtbase ];
+            dontWrapQtApps = true;
+            postInstall = ''
+              mkdir -p $out/share/dbus-1/services $out/share/xdg-desktop-portal/portals
+              cat > $out/share/dbus-1/services/org.freedesktop.impl.portal.desktop.inspire.service <<EOF
+              [D-BUS Service]
+              Name=org.freedesktop.impl.portal.desktop.inspire
+              Exec=$out/bin/inspire-filechooser
+              EOF
+              cat > $out/share/xdg-desktop-portal/portals/inspire.portal <<EOF
+              [portal]
+              DBusName=org.freedesktop.impl.portal.desktop.inspire
+              Interfaces=org.freedesktop.impl.portal.FileChooser;
+              EOF
+            '';
+          };
+          screenPicker = pkgs.stdenv.mkDerivation {
+            pname = "inspire-screen-picker";
+            version = "0.1.0";
+            src = ./plugins/screenpicker;
+            nativeBuildInputs = [
+              pkgs.cmake
+              pkgs.ninja
+              pkgs.makeWrapper
+            ];
+            buildInputs = [ pkgs.qt6.qtbase ];
+            dontWrapQtApps = true;
+            postInstall = ''
+              wrapProgram $out/bin/inspire-screen-picker --set QS_SCREEN_PICKER_FALLBACK ${pkgs.xdg-desktop-portal-hyprland}/bin/hyprland-share-picker
+            '';
+          };
+          defaultApps = pkgs.stdenv.mkDerivation {
+            pname = "inspire-default-apps";
+            version = "0.1.0";
+            src = ./plugins/defaultapps;
+            nativeBuildInputs = [
+              pkgs.cmake
+              pkgs.ninja
+              pkgs.pkg-config
+            ];
+            buildInputs = [ pkgs.glib ];
+            dontWrapQtApps = true;
+          };
           easyEffectsControl = pkgs.easyeffects.overrideAttrs (old: {
             version = "8.3.2";
             src = pkgs.fetchFromGitHub {
@@ -99,6 +150,9 @@
         in
         rec {
           easyeffects-control = easyEffectsControl;
+          filechooser-portal = fileChooserPortal;
+          screen-picker = screenPicker;
+          default-apps = defaultApps;
           config = pkgs.stdenv.mkDerivation {
             name = "quickshell-config";
             src = pkgs.lib.fileset.toSource {
@@ -130,6 +184,7 @@
               mediaEngine
               cachePlugin
               displayPowerPlugin
+              defaultApps
             ];
             nativeBuildInputs = [ pkgs.makeWrapper ];
             postBuild = ''
@@ -145,6 +200,7 @@
                   --prefix PATH : "${libvaUtils}/bin" \
                   --prefix PATH : "${ffmpeg}/bin" \
                   --set QS_SECRET_TOOL_PATH "${pkgs.libsecret}/bin/secret-tool" \
+                  --set QS_DEFAULT_APPS_PATH "${defaultApps}/bin/inspire-default-apps" \
                   --set QS_BUSCTL_PATH "${pkgs.systemd}/bin/busctl" \
                   --prefix XDG_DATA_DIRS : "${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}" \
                   --set QS_LOG_FILE /dev/stderr \

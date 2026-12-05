@@ -76,51 +76,13 @@ PanelWindow {
         color: Theme.alpha(Theme.envelopeOpaque, 0.48)
     }
 
-    Rectangle {
+    RegionShade {
         visible: !root.directoryPickerOpen
-        x: 0
-        y: 0
-        width: root.width
-        height: root.selectionY
-        color: Theme.alpha(Theme.envelopeOpaque, 0.48)
-    }
-
-    Rectangle {
-        visible: !root.directoryPickerOpen
-        x: 0
-        y: root.selectionY
-        width: root.selectionX
-        height: root.selectionHeight
-        color: Theme.alpha(Theme.envelopeOpaque, 0.48)
-    }
-
-    Rectangle {
-        visible: !root.directoryPickerOpen
-        x: root.selectionX + root.selectionWidth
-        y: root.selectionY
-        width: Math.max(0, root.width - x)
-        height: root.selectionHeight
-        color: Theme.alpha(Theme.envelopeOpaque, 0.48)
-    }
-
-    Rectangle {
-        visible: !root.directoryPickerOpen
-        x: 0
-        y: root.selectionY + root.selectionHeight
-        width: root.width
-        height: Math.max(0, root.height - y)
-        color: Theme.alpha(Theme.envelopeOpaque, 0.48)
-    }
-
-    Rectangle {
-        x: root.selectionX
-        y: root.selectionY
-        width: root.selectionWidth
-        height: root.selectionHeight
-        visible: !root.directoryPickerOpen && width > 0 && height > 0
-        color: "transparent"
-        border.color: Theme.accent
-        border.width: 2
+        anchors.fill: parent
+        selectionX: root.selectionX
+        selectionY: root.selectionY
+        selectionWidth: root.selectionWidth
+        selectionHeight: root.selectionHeight
     }
 
     Text {

@@ -35,6 +35,7 @@ Singleton {
     readonly property int radiusCapsule: 999
     readonly property int controlHeight: 32
     readonly property int minimumTouchTarget: 36
+    readonly property int menuMaxHeight: 288
     readonly property bool reducedMotion: Quickshell.env("QS_REDUCED_MOTION") === "1"
 
     function motionDuration(duration) {

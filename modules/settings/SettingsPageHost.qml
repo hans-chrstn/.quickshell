@@ -33,6 +33,8 @@ Item {
             return Qt.resolvedUrl("MusicSourcesPage.qml");
         case "behavior":
             return Qt.resolvedUrl("BehaviorSettingsPage.qml");
+        case "default_apps":
+            return Qt.resolvedUrl("DefaultAppsPage.qml");
         case "analytics_lifecycle":
             return Qt.resolvedUrl("LifecycleAnalyticsPage.qml");
         case "analytics_wallpaper":

@@ -19,13 +19,14 @@ Singleton {
 
     function syncInventoryDemand() {
         const active = opened || closing;
-        AudioService.setInventoryConsumer("audio-panel.inventory", active && ["output", "input", "apps", "scenes"].includes(currentPage));
+        AudioService.setInventoryConsumer("audio-panel.inventory", active && (["output", "input", "apps", "scenes"].includes(currentPage) || currentPage === "effects" && ["exclusions", "tools"].includes(effectsSection)));
         EasyEffectsService.setConsumer("audio-panel.effects", active && ["scenes", "effects"].includes(currentPage));
     }
 
     onOpenedChanged: syncInventoryDemand()
     onClosingChanged: syncInventoryDemand()
     onCurrentPageChanged: syncInventoryDemand()
+    onEffectsSectionChanged: syncInventoryDemand()
 
     function open(preferredScreenName) {
         closeTimer.stop();

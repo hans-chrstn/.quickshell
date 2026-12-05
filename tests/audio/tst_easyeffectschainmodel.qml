@@ -14,16 +14,41 @@ TestCase {
     }
 
     function test_schemaAndValueValidation() {
-        compare(ChainModel.propertyField("compressor", "threshold").type, "double");
-        compare(ChainModel.propertyField("equalizer", "numBands").type, "int");
-        compare(ChainModel.propertyField("unknown", "bypass").type, "bool");
-        compare(ChainModel.propertyField("unknown", "threshold"), null);
+        const catalog = ChainModel.parsePropertyCatalog("| **compressor** | `threshold` | Double | `-12` |\n| **equalizer** | `numBands` | Int | `32` |\n| **compressor** | `bypass` | Bool | `false` |\n");
+        compare(ChainModel.propertyField("compressor", "threshold", catalog).type, "double");
+        compare(ChainModel.propertyField("equalizer", "numBands", catalog).type, "int");
+        compare(ChainModel.propertyField("compressor", "bypass", catalog).type, "bool");
+        compare(ChainModel.propertyField("unknown", "threshold", catalog), null);
         verify(ChainModel.parseProperty("true\n", "bool").value);
         compare(ChainModel.parseProperty("-12.5\n", "double").value, -12.5);
         verify(!ChainModel.parseProperty("1.5", "int").valid);
         verify(!ChainModel.parseProperty("NaN", "double").valid);
         verify(!ChainModel.parseProperty("999999999", "double").valid);
         verify(ChainModel.sameProperty(1.5, 1.50000001, "double"));
+    }
+
+    function test_pinnedPropertyCatalogSupportsChoicesAndEqualizerBands() {
+        const source = "| **autogain** | `target` | Double | `-23` |\n| **autogain** | `reference` | Enum | `3` <br><small>(Choices: 0: `Momentary`, 1: `Geometric Mean (MSI)`)</small> |\n| **autogain** | `forceSilence` | Bool | `false` |\n| **level_meter** | `state` | Bool | `true` |\n| **equalizer** | `bypass` | Bool | `false` |\n";
+        const catalog = ChainModel.parsePropertyCatalog(source);
+        compare(ChainModel.propertyFields("autogain", catalog).length, 3);
+        compare(ChainModel.propertyField("autogain", "reference", catalog).choices[1].label, "Geometric Mean (MSI)");
+        compare(ChainModel.propertyFields("level_meter", catalog).map(field => field.name), ["state"]);
+        compare(ChainModel.propertyField("equalizer", "left:band4Gain", catalog, 4, "left").type, "double");
+        compare(ChainModel.propertyField("equalizer", "right:band4Gain", catalog, 4, "left"), null);
+        catalog.midside_equalizer = [
+            {
+                name: "numBands",
+                label: "Bands",
+                unit: "",
+                type: "int",
+                choices: []
+            }
+        ];
+        compare(ChainModel.propertyField("midside_equalizer", "mid:band4Gain", catalog, 4, "mid").type, "double");
+        compare(ChainModel.propertyField("midside_equalizer", "left:band4Gain", catalog, 4, "mid"), null);
+        verify(ChainModel.parseProperty("Effect model", "string").valid);
+        verify(!ChainModel.parseProperty("bad:value", "string").valid);
+        verify(!ChainModel.parseProperty("1.5", "enum").valid);
     }
 
     function test_effectCatalogMatchesPinnedEasyEffectsSource() {

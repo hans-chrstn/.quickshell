@@ -187,7 +187,9 @@ function pluginPropertyCommand(action, pipelineValue, pluginValue, propertyValue
     const plugin = text(pluginValue);
     const property = text(propertyValue);
     const instance = plugin.match(/^([a-z][a-z0-9_]*)#([0-9]{1,3})$/);
-    if (!target || !instance || !/^[A-Za-z][A-Za-z0-9]{0,63}$/.test(property))
+    const channelProperty = property.match(/^(left|right|mid|side):([A-Za-z][A-Za-z0-9]{0,63})$/);
+    const validChannel = channelProperty && (instance?.[1] === "equalizer" && ["left", "right"].includes(channelProperty[1]) || instance?.[1] === "midside_equalizer" && ["mid", "side"].includes(channelProperty[1]));
+    if (!target || !instance || (!/^[A-Za-z][A-Za-z0-9]{0,63}$/.test(property) && !validChannel))
         return "";
     const prefix = action + ":" + target + ":" + instance[1] + ":" + instance[2] + ":" + property;
     if (action === "get_property")
@@ -195,7 +197,7 @@ function pluginPropertyCommand(action, pipelineValue, pluginValue, propertyValue
     if (action !== "set_property")
         return "";
     const normalized = typeof value === "boolean" ? value ? "true" : "false" : String(value);
-    return /^(?:true|false|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)$/.test(normalized) ? prefix + ":" + normalized : "";
+    return normalized.length <= 512 && !/[:\r\n\x00-\x1f\x7f]/.test(normalized) ? prefix + ":" + normalized : "";
 }
 
 function switchCommand(name, value) {

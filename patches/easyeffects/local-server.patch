@@ -8,7 +8,7 @@
  #include "tags_local_server.hpp"
  #include "tags_plugin_name.hpp"
  #include "util.hpp"
-@@ -99,3 +99,9 @@
+@@ -99,3 +100,9 @@
 +    if (std::strncmp(buf, "qs_", 3) == 0) {
 +      const auto response = quickshell_control::response(QString::fromUtf8(buf).trimmed()) + u'\n';
 +      socket->write(response.toUtf8());
@@ -18,3 +18,21 @@
      if (std::strcmp(buf, tags::local_server::quit_app) == 0) {
        Q_EMIT onQuitApp();
      } else if (std::strcmp(buf, tags::local_server::show_window) == 0) {
+@@ -177 +184 @@
+-          std::regex("^set_property:(input|output):([^:]+):([0-9]+):(?:(left|right):)?([^:]+):([^\n]+)");
++          std::regex("^set_property:(input|output):([^:]+):([0-9]+):(?:(left|right|mid|side):)?([^:]+):([^\n]*)");
+@@ -201 +208 @@
+-      static const auto re = std::regex("^get_property:(input|output):([^:]+):([0-9]+):(?:(left|right):)?([^\n]+)");
++      static const auto re = std::regex("^get_property:(input|output):([^:]+):([0-9]+):(?:(left|right|mid|side):)?([^\n]+)");
+@@ -274 +281,4 @@
+-    if (plugin_name != tags::plugin_name::BaseName::equalizer.toStdString()) {
++    if ((plugin_name != tags::plugin_name::BaseName::equalizer.toStdString() ||
++         (channel.value() != "left" && channel.value() != "right")) &&
++        (plugin_name != tags::plugin_name::BaseName::midsideEqualizer.toStdString() ||
++         (channel.value() != "mid" && channel.value() != "side"))) {
+@@ -352 +362,4 @@
+-    if (plugin_name != tags::plugin_name::BaseName::equalizer.toStdString()) {
++    if ((plugin_name != tags::plugin_name::BaseName::equalizer.toStdString() ||
++         (channel.value() != "left" && channel.value() != "right")) &&
++        (plugin_name != tags::plugin_name::BaseName::midsideEqualizer.toStdString() ||
++         (channel.value() != "mid" && channel.value() != "side"))) {

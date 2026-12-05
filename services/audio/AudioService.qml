@@ -163,8 +163,8 @@ Singleton {
         return EasyEffectsService.loadPreset(pipeline, preset);
     }
 
-    function queryEffectsPlugin(id) {
-        return EasyEffectsService.queryPlugin(id);
+    function queryEffectsPlugin(id, page, band, channel) {
+        return EasyEffectsService.queryPlugin(id, page, band, channel);
     }
 
     function setEffectsPluginProperty(id, propertyName, value) {
@@ -193,6 +193,10 @@ Singleton {
 
     function removeEffectsExclusion(pipeline, name) {
         return EasyEffectsService.removeExclusion(pipeline, name);
+    }
+
+    function setEffectsOutputRoute(value) {
+        return EasyEffectsService.setOutputRoute(value);
     }
 
     function effectsStatus() {

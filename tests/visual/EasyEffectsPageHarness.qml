@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.core
 import qs.modules.audio
 import qs.services.audio
@@ -9,6 +10,14 @@ ShellRoot {
 
     readonly property string view: Quickshell.env("QS_EASY_EFFECTS_VIEW") || "input"
     readonly property var targetScreen: Quickshell.screens.find(screen => screen.name === "DP-1") || null
+
+    IpcHandler {
+        target: "effects-preview"
+        function outputPicker(open: bool): bool {
+            effectsPage.outputPickerOpen = open;
+            return true;
+        }
+    }
 
     PanelWindow {
         screen: root.targetScreen
@@ -34,10 +43,15 @@ ShellRoot {
 
     Component.onCompleted: {
         AudioPanelService.selectEffectsPipeline(root.view.startsWith("input") ? "input" : "output");
-        AudioPanelService.selectEffectsSection(root.view === "tools" ? "tools" : root.view === "exclusions" ? "exclusions" : root.view.endsWith("presets") ? "presets" : "chain");
+        AudioPanelService.selectEffectsSection(root.view === "tools" || root.view === "output-picker" ? "tools" : root.view === "exclusions" ? "exclusions" : root.view.endsWith("presets") ? "presets" : "chain");
         EasyEffectsService.setConsumer("effects-visual-harness", true);
+        AudioService.setInventoryConsumer("effects-visual-harness", root.view === "tools" || root.view === "output-picker" || root.view === "exclusions");
         effectsPage.addingEffect = root.view === "catalog";
+        effectsPage.outputPickerOpen = root.view === "output-picker";
     }
 
-    Component.onDestruction: EasyEffectsService.setConsumer("effects-visual-harness", false)
+    Component.onDestruction: {
+        EasyEffectsService.setConsumer("effects-visual-harness", false);
+        AudioService.setInventoryConsumer("effects-visual-harness", false);
+    }
 }

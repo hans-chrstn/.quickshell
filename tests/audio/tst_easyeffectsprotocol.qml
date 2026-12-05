@@ -34,6 +34,13 @@ TestCase {
         compare(EasyEffectsProtocol.pluginPropertyCommand("set_property", "output", "compressor#2", "threshold", -18), "set_property:output:compressor:2:threshold:-18");
         compare(EasyEffectsProtocol.pluginPropertyCommand("set_property", "input", "gate#0", "bypass", true), "set_property:input:gate:0:bypass:true");
         compare(EasyEffectsProtocol.pluginPropertyCommand("set_property", "input", "gate#0", "bypass", "x:y"), "");
+        compare(EasyEffectsProtocol.pluginPropertyCommand("get_property", "input", "equalizer#0", "left:band4Gain"), "get_property:input:equalizer:0:left:band4Gain");
+        compare(EasyEffectsProtocol.pluginPropertyCommand("set_property", "input", "equalizer#0", "right:band4Gain", 2.5), "set_property:input:equalizer:0:right:band4Gain:2.5");
+        compare(EasyEffectsProtocol.pluginPropertyCommand("get_property", "input", "gate#0", "left:band4Gain"), "");
+        compare(EasyEffectsProtocol.pluginPropertyCommand("get_property", "input", "midside_equalizer#0", "mid:band4Gain"), "get_property:input:midside_equalizer:0:mid:band4Gain");
+        compare(EasyEffectsProtocol.pluginPropertyCommand("get_property", "input", "midside_equalizer#0", "left:band4Gain"), "");
+        compare(EasyEffectsProtocol.pluginPropertyCommand("set_property", "input", "rnnoise#0", "modelName", "My Model"), "set_property:input:rnnoise:0:modelName:My Model");
+        compare(EasyEffectsProtocol.pluginPropertyCommand("set_property", "input", "rnnoise#0", "modelName", ""), "set_property:input:rnnoise:0:modelName:");
         compare(EasyEffectsProtocol.pluginPropertyCommand("get_property", "output", "bad:plugin", "gain"), "");
         compare(EasyEffectsProtocol.switchCommand("monitoring"), "get_microphone_monitoring");
         compare(EasyEffectsProtocol.switchCommand("sharing", true), "audio_sharing:1");

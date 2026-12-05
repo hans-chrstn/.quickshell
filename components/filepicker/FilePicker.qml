@@ -8,6 +8,7 @@ import qs.components.filepicker
 import qs.components.scrolling
 import qs.core
 import qs.components.media
+import qs.components.menus
 import qs.services.wallpaper
 
 Item {
@@ -24,10 +25,43 @@ Item {
     readonly property string errorText: externalError.length > 0 ? externalError : internalError
     property bool busy: false
     property string busyLabel: "Working…"
-    readonly property bool directoryMode: mode === "directory"
+    property string acceptLabel: ""
+    property string suggestedName: ""
+    property var fileFilters: []
+    property int activeFilterIndex: 0
+    property var choiceDefinitions: []
+    property var selectedChoices: ({})
+    property var suggestedFiles: []
+    property bool confirmOverwrite: false
+    property bool locationEditing: false
+    property string locationValue: ""
+    readonly property bool saveMode: mode === "save"
+    readonly property bool directoryMode: mode === "directory" || mode === "save-files"
     readonly property bool wallpaperMode: mode === "wallpaper"
     signal accepted(var paths)
     signal canceled
+
+    Component.onCompleted: {
+        const values = {};
+        for (const choice of choiceDefinitions)
+            values[choice.id] = choice.selected || (choice.items.length > 0 ? choice.items[0].id : "false");
+        selectedChoices = values;
+    }
+
+    function chooseValue(id, value) {
+        selectedChoices = Object.assign({}, selectedChoices, {
+            [id]: value
+        });
+    }
+
+    function editLocation() {
+        locationValue = currentPath;
+        locationEditing = true;
+        Qt.callLater(() => {
+            locationLoader.item?.forceActiveFocus();
+            locationLoader.item?.selectAll();
+        });
+    }
 
     function normalizedPath(value) {
         let path = String(value || "").trim();
@@ -52,6 +86,9 @@ Item {
     function enter(path) {
         currentPath = normalizedPath(path);
         internalError = "";
+        selectedPaths = [];
+        confirmOverwrite = false;
+        locationEditing = false;
     }
 
     function selected(path) {
@@ -60,6 +97,11 @@ Item {
 
     function toggle(path) {
         const normalized = normalizedPath(path);
+        if (maximumSelection === 1) {
+            selectedPaths = selected(normalized) ? [] : [normalized];
+            internalError = "";
+            return;
+        }
         const index = selectedPaths.indexOf(normalized);
         if (index >= 0) {
             const next = selectedPaths.slice();
@@ -79,6 +121,32 @@ Item {
     function acceptCurrent() {
         if (busy)
             return;
+        if (saveMode) {
+            const name = String(suggestedName || "").trim();
+            if (name.length === 0 || name === "." || name === ".." || name.includes("/")) {
+                internalError = "Enter a file name";
+                return;
+            }
+            const destination = currentPath === "/" ? "/" + name : currentPath + "/" + name;
+            if (allEntries.status !== FolderListModel.Ready) {
+                internalError = "Folder is still opening";
+                return;
+            }
+            let existing = false;
+            for (let index = 0; index < allEntries.count; index++) {
+                if (allEntries.get(index, "fileName") === name) {
+                    existing = true;
+                    break;
+                }
+            }
+            if (existing && !confirmOverwrite) {
+                confirmOverwrite = true;
+                internalError = "A file with this name already exists";
+                return;
+            }
+            accepted([destination]);
+            return;
+        }
         if (directoryMode) {
             accepted([currentPath]);
             return;
@@ -97,9 +165,23 @@ Item {
         showFiles: !root.directoryMode
         showDotAndDotDot: false
         showHidden: root.showHidden
-        nameFilters: root.wallpaperMode ? WallpaperCatalogService.candidateExtensions.map(extension => "*." + extension) : []
+        nameFilters: root.wallpaperMode ? WallpaperCatalogService.candidateExtensions.map(extension => "*." + extension) : root.fileFilters.length > 0 ? root.fileFilters[Math.max(0, Math.min(root.activeFilterIndex, root.fileFilters.length - 1))].patterns : []
         sortField: FolderListModel.Name
         sortReversed: false
+    }
+
+    Shortcut {
+        sequence: "Ctrl+L"
+        onActivated: root.editLocation()
+    }
+
+    FolderListModel {
+        id: allEntries
+        folder: LocalUrl.fromPath(root.currentPath)
+        showDirs: root.saveMode
+        showFiles: root.saveMode
+        showHidden: true
+        showDotAndDotDot: false
     }
 
     ColumnLayout {
@@ -122,11 +204,39 @@ Item {
 
             Text {
                 Layout.fillWidth: true
+                visible: !root.locationEditing
                 text: root.currentPath
                 elide: Text.ElideMiddle
                 color: Theme.textPrimary
                 font.family: Design.fontMono
                 font.pixelSize: Design.typeLabel
+
+                TapHandler {
+                    onTapped: root.editLocation()
+                }
+            }
+
+            Loader {
+                id: locationLoader
+                Layout.fillWidth: true
+                Layout.preferredHeight: 34
+                active: root.locationEditing
+                visible: root.locationEditing
+                sourceComponent: TextField {
+                    id: locationField
+                    text: root.locationValue
+                    selectByMouse: true
+                    font.family: Design.fontMono
+                    font.pixelSize: Design.typeLabel
+                    color: Theme.textPrimary
+                    background: Rectangle {
+                        radius: Design.radiusControl
+                        color: Theme.interactionHover
+                        border.color: locationField.activeFocus ? Theme.focusRing : Theme.separator
+                    }
+                    onAccepted: root.enter(text)
+                    Keys.onEscapePressed: root.locationEditing = false
+                }
             }
 
             PickerButton {
@@ -268,11 +378,109 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
+            visible: root.saveMode || root.fileFilters.length > 0
+            spacing: Design.space8
+
+            Loader {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 40
+                active: root.saveMode
+                visible: root.saveMode
+                sourceComponent: TextField {
+                    id: saveNameField
+                    text: root.suggestedName
+                    placeholderText: "File name"
+                    selectByMouse: true
+                    font.family: Design.fontText
+                    font.pixelSize: Design.typeBody
+                    color: Theme.textPrimary
+                    placeholderTextColor: Theme.textTertiary
+                    background: Rectangle {
+                        radius: Design.radiusControl
+                        color: Theme.interactionHover
+                        border.color: saveNameField.activeFocus ? Theme.focusRing : Theme.separator
+                    }
+                    onTextEdited: {
+                        root.suggestedName = text;
+                        root.confirmOverwrite = false;
+                        root.internalError = "";
+                    }
+                    onAccepted: root.acceptCurrent()
+                }
+            }
+
+            PickerButton {
+                id: filterButton
+                visible: root.fileFilters.length > 0
+                label: root.fileFilters.length > 0 ? root.fileFilters[root.activeFilterIndex].name : ""
+                onActivated: filterMenu.openFor(filterButton, 0, filterButton.height + Design.space4)
+
+                ContextMenu {
+                    id: filterMenu
+                    actions: root.fileFilters.map((filter, index) => ({
+                                id: String(index),
+                                label: filter.name
+                            }))
+                    preferredIndex: root.activeFilterIndex
+                    onActionTriggered: actionId => {
+                        root.activeFilterIndex = Number(actionId);
+                        root.selectedPaths = [];
+                    }
+                }
+            }
+        }
+
+        Repeater {
+            model: root.choiceDefinitions
+
+            RowLayout {
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: Design.space8
+
+                Text {
+                    Layout.fillWidth: true
+                    text: modelData.label
+                    color: Theme.textSecondary
+                    font.family: Design.fontText
+                    font.pixelSize: Design.typeLabel
+                    elide: Text.ElideRight
+                }
+
+                PickerButton {
+                    id: choiceButton
+                    readonly property var choice: parent.modelData
+                    label: {
+                        const selected = root.selectedChoices[choice.id];
+                        const option = choice.items.find(item => item.id === selected);
+                        return option ? option.label : selected === "true" ? "On" : "Off";
+                    }
+                    onActivated: {
+                        if (choice.items.length === 0)
+                            root.chooseValue(choice.id, root.selectedChoices[choice.id] === "true" ? "false" : "true");
+                        else
+                            choiceMenu.openFor(choiceButton, 0, choiceButton.height + Design.space4);
+                    }
+
+                    ContextMenu {
+                        id: choiceMenu
+                        actions: choiceButton.choice.items.map(item => ({
+                                    id: item.id,
+                                    label: item.label
+                                }))
+                        onActionTriggered: actionId => root.chooseValue(choiceButton.choice.id, actionId)
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
             spacing: 8
 
             Text {
                 Layout.fillWidth: true
-                text: root.errorText.length > 0 ? root.errorText : root.directoryMode ? "" : root.wallpaperMode ? root.selectedPaths.length > 0 ? root.selectedPaths.length + (root.selectedPaths.length === 1 ? " wallpaper selected" : " wallpapers selected") : "" : root.selectedPaths.length + " selected"
+                text: root.errorText.length > 0 ? root.errorText : root.saveMode ? "" : root.mode === "save-files" ? root.suggestedFiles.length + " files" : root.directoryMode ? "" : root.wallpaperMode ? root.selectedPaths.length > 0 ? root.selectedPaths.length + (root.selectedPaths.length === 1 ? " wallpaper selected" : " wallpapers selected") : "" : root.selectedPaths.length > 1 ? root.selectedPaths.length + " selected" : ""
                 color: root.errorText.length > 0 ? Theme.danger : Theme.textSecondary
                 elide: Text.ElideRight
                 font.family: Design.fontText
@@ -283,7 +491,7 @@ Item {
                 onActivated: root.canceled()
             }
             PickerButton {
-                label: root.directoryMode ? "Use This Folder" : root.wallpaperMode ? "Use Wallpaper" : root.busy ? root.busyLabel : root.selectedPaths.length > 0 ? "Import " + root.selectedPaths.length : "Import"
+                label: root.acceptLabel.length > 0 ? root.acceptLabel : root.saveMode ? root.confirmOverwrite ? "Replace" : "Save" : root.directoryMode ? "Use This Folder" : root.wallpaperMode ? "Use Wallpaper" : root.busy ? root.busyLabel : root.selectedPaths.length > 0 ? "Import " + root.selectedPaths.length : "Import"
                 primary: true
                 enabled: !root.busy && (!root.wallpaperMode || root.selectedPaths.length > 0)
                 onActivated: root.acceptCurrent()

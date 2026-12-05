@@ -35,6 +35,30 @@ in
         description = "The EasyEffects package used by the Home Manager service.";
       };
     };
+    filechooser = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = cfg.enable;
+        description = "Use the Inspire FileChooser portal for desktop file dialogs.";
+      };
+      package = lib.mkOption {
+        type = lib.types.package;
+        default = self.packages.${system}.filechooser-portal;
+        description = "The Inspire FileChooser portal backend package.";
+      };
+    };
+    screenpicker = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = cfg.enable;
+        description = "Use the Inspire chooser for Hyprland screen sharing.";
+      };
+      package = lib.mkOption {
+        type = lib.types.package;
+        default = self.packages.${system}.screen-picker;
+        description = "The Inspire screen sharing chooser package.";
+      };
+    };
   };
 
   config = lib.mkMerge [
@@ -52,6 +76,55 @@ in
         enable = true;
         package = cfg.easyeffects.package;
       };
+    })
+    (lib.mkIf cfg.filechooser.enable {
+      home.packages = [ cfg.filechooser.package ];
+      xdg.portal = {
+        enable = true;
+        extraPortals = [ cfg.filechooser.package ];
+        config = {
+          common."org.freedesktop.impl.portal.FileChooser" = [
+            "inspire"
+            "gtk"
+          ];
+          common."org.freedesktop.impl.portal.FileChooser.OpenFile" = lib.mkForce [
+            "inspire"
+            "gtk"
+          ];
+          common."org.freedesktop.impl.portal.FileChooser.SaveFile" = lib.mkForce [
+            "inspire"
+            "gtk"
+          ];
+          common."org.freedesktop.impl.portal.FileChooser.SaveFiles" = lib.mkForce [
+            "inspire"
+            "gtk"
+          ];
+          hyprland."org.freedesktop.impl.portal.FileChooser" = [
+            "inspire"
+            "gtk"
+          ];
+          hyprland."org.freedesktop.impl.portal.FileChooser.OpenFile" = lib.mkForce [
+            "inspire"
+            "gtk"
+          ];
+          hyprland."org.freedesktop.impl.portal.FileChooser.SaveFile" = lib.mkForce [
+            "inspire"
+            "gtk"
+          ];
+          hyprland."org.freedesktop.impl.portal.FileChooser.SaveFiles" = lib.mkForce [
+            "inspire"
+            "gtk"
+          ];
+        };
+      };
+    })
+    (lib.mkIf cfg.screenpicker.enable {
+      home.packages = [ cfg.screenpicker.package ];
+      xdg.configFile."hypr/xdph.conf".text = ''
+        screencopy {
+          custom_picker_binary = ${cfg.screenpicker.package}/bin/inspire-screen-picker
+        }
+      '';
     })
   ];
 }

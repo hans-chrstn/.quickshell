@@ -37,6 +37,12 @@ Item {
         })
     property string selectedPluginId: ""
     property var selectedPluginValues: ({})
+    property var selectedPluginFields: []
+    property int selectedPluginFieldCount: 0
+    property int selectedPluginPage: -1
+    property int selectedPluginBand: -1
+    property string selectedPluginChannel: ""
+    property var propertyCatalog: ({})
     property string activeOutputPreset: ""
     property string activeInputPreset: ""
     property bool activeOutputPresetKnown: false
@@ -81,6 +87,9 @@ Item {
         activeOutputPresetKnown = false;
         activeInputPresetKnown = false;
         selectedPluginValues = ({});
+        selectedPluginFields = [];
+        selectedPluginFieldCount = 0;
+        selectedPluginPage = -1;
     }
 
     function updateChains(contents) {
@@ -134,23 +143,38 @@ Item {
         return mutateChain("remove-exclusion", target, name, -1);
     }
 
-    function queryPlugin(id) {
+    function setOutputRoute(value) {
+        if (busy || !serverReady)
+            return response(false, "server-unavailable", "EasyEffects is busy or unavailable.");
+        return control.setOutputRoute(value);
+    }
+
+    function queryPlugin(id, page, band, channel) {
         const plugin = findPlugin(id);
         if (!plugin)
             return response(false, "plugin-unavailable", "The selected effect is no longer in the chain.");
+        if (!Array.isArray(propertyCatalog[plugin.pluginId]))
+            return response(false, "catalog-unavailable", "Effect controls are loading or unavailable.");
         if (busy || !serverReady)
             return response(false, "server-unavailable", "Effect details are unavailable until EasyEffects is ready.");
         sequence += 1;
         busy = true;
         selectedPluginId = plugin.id;
         selectedPluginValues = ({});
+        const allFields = EasyEffectsChainModel.propertyFields(plugin.pluginId, propertyCatalog, band, channel).filter(field => field.name !== "bypass");
+        const selectedPage = Math.max(0, Math.min(Math.ceil(allFields.length / 12) - 1, Math.trunc(Number(page) || 0)));
+        selectedPluginFields = allFields.slice(selectedPage * 12, selectedPage * 12 + 12);
+        selectedPluginFieldCount = allFields.length;
+        selectedPluginPage = selectedPage;
+        selectedPluginBand = Math.trunc(Number(band) || 0);
+        selectedPluginChannel = String(channel || "");
         operation = {
             token: sequence,
             kind: "plugin-scan",
             phase: "querying",
             pipeline: plugin.id.split(":")[0],
             plugin: plugin.instance,
-            fields: EasyEffectsChainModel.propertyFields(plugin.pluginId),
+            fields: EasyEffectsChainModel.propertyField(plugin.pluginId, "bypass", propertyCatalog) ? [EasyEffectsChainModel.propertyField(plugin.pluginId, "bypass", propertyCatalog)].concat(selectedPluginFields) : selectedPluginFields,
             fieldIndex: 0,
             values: ({})
         };
@@ -174,11 +198,12 @@ Item {
         const plugin = findPlugin(id);
         if (!plugin)
             return response(false, "plugin-unavailable", "The selected effect is no longer in the chain.");
-        const field = EasyEffectsChainModel.propertyField(plugin.pluginId, propertyName);
+        const bandMatch = String(propertyName).match(/^(left|right|mid|side):band([0-9]{1,2})[A-Za-z]+$/);
+        const field = EasyEffectsChainModel.propertyField(plugin.pluginId, propertyName, propertyCatalog, bandMatch ? Number(bandMatch[2]) : undefined, bandMatch ? bandMatch[1] : undefined);
         if (!field)
             return response(false, "property-unavailable", "This effect control is unavailable.");
         const parsed = EasyEffectsChainModel.parseProperty(value, field.type);
-        if (!parsed.valid)
+        if (!parsed.valid || field.type === "enum" && field.choices.length > 0 && !field.choices.some(choice => choice.value === parsed.value))
             return response(false, "invalid-value", "Enter a valid value for this effect.");
         if (busy || !serverReady)
             return response(false, "server-unavailable", "EasyEffects is busy or unavailable.");
@@ -612,11 +637,18 @@ Item {
                     input: configExclusions.input.slice(),
                     output: configExclusions.output.slice()
                 },
+                outputRouteSupported: control.outputRouteSupported,
+                outputRoute: Object.assign({}, control.outputRoute),
                 busy: control.busy,
                 lastResult: control.lastResult
             },
             selectedPluginId: selectedPluginId,
             selectedPluginValues: Object.assign({}, selectedPluginValues),
+            selectedPluginFields: selectedPluginFields.slice(),
+            selectedPluginFieldCount: selectedPluginFieldCount,
+            selectedPluginPage: selectedPluginPage,
+            selectedPluginBand: selectedPluginBand,
+            selectedPluginChannel: selectedPluginChannel,
             operation: operation,
             lastResult: lastResult
         };
@@ -634,6 +666,15 @@ Item {
         printErrors: false
         onLoaded: root.updateChains(text())
         onFileChanged: reload()
+    }
+
+    FileView {
+        path: Qt.resolvedUrl("EasyEffectsPropertyCatalog.md").toString().replace(/^file:\/\//, "")
+        printErrors: false
+        onLoaded: {
+            root.propertyCatalog = EasyEffectsChainModel.parsePropertyCatalog(text());
+            root.revision += 1;
+        }
     }
 
     EasyEffectsSocketClient {

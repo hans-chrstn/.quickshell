@@ -146,6 +146,18 @@ Singleton {
             ]
         },
         {
+            id: "apps",
+            title: "Apps",
+            subpages: [
+                {
+                    id: "default_apps",
+                    title: "Default Apps",
+                    desc: "Choose what opens each type",
+                    keywords: "mime file type protocol handlers defaults applications"
+                }
+            ]
+        },
+        {
             id: "analytics",
             title: "Analytics",
             subpages: [

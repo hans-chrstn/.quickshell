@@ -8,6 +8,7 @@ import qs.services.audio
 import qs.services.notifications
 import "../../services/audio/AudioEffectsPresentationModel.js" as Presentation
 import "../../services/audio/EasyEffectsChainModel.js" as ChainModel
+import "../../services/audio/EasyEffectsExclusionModel.js" as ExclusionModel
 
 Item {
     id: root
@@ -17,9 +18,14 @@ Item {
     property string selectedPluginId: ""
     property string lastQueriedPluginId: ""
     property var lastKnownValues: ({})
+    property int fieldPage: 0
+    property int selectedBand: 0
+    property int availableBandCount: 32
+    property string selectedChannel: "left"
     property string selectedOutputPreset: ""
     property string selectedInputPreset: ""
     property bool addingEffect: false
+    property bool outputPickerOpen: false
     property bool confirmRemove: false
     property string catalogQuery: ""
     readonly property var effects: AudioService.effects
@@ -28,10 +34,20 @@ Item {
     readonly property var sourceCatalog: Array.isArray(control.catalog) && control.catalog.length > 0 ? control.catalog : ChainModel.effectCatalog()
     readonly property var catalog: ChainModel.searchEffects(sourceCatalog, catalogQuery)
     readonly property var exclusions: control.exclusions?.[pipeline] || []
+    readonly property var exclusionRows: ExclusionModel.rows(AudioService.nodes, pipeline, exclusions)
+    readonly property var outputTargets: AudioService.nodes.filter(node => node.role === "output-device" && node.ready === true)
+    readonly property var systemOutputNode: AudioService.nodes.find(node => node.id === AudioService.defaults.output?.id) || null
+    readonly property var outputRoute: control.outputRoute || ({
+            followDefault: false,
+            device: ""
+        })
     readonly property var chain: effects?.chains?.[pipeline] || []
     readonly property var selectedPlugin: (Array.isArray(chain) ? chain : []).find(plugin => plugin.id === selectedPluginId) || null
     readonly property var values: effects?.selectedPluginId === selectedPluginId ? effects.selectedPluginValues || ({}) : lastKnownValues
-    readonly property var fields: selectedPlugin ? ChainModel.propertyFields(selectedPlugin.pluginId).filter(field => field.name !== "bypass") : []
+    readonly property bool fieldSelectionCurrent: effects?.selectedPluginId === selectedPluginId && effects?.selectedPluginPage === fieldPage && (selectedPlugin?.pluginId !== "equalizer" && selectedPlugin?.pluginId !== "midside_equalizer" || effects?.selectedPluginBand === selectedBand && effects?.selectedPluginChannel === selectedChannel)
+    readonly property var fields: fieldSelectionCurrent ? effects.selectedPluginFields || [] : []
+    readonly property int fieldCount: effects?.selectedPluginId === selectedPluginId ? Number(effects.selectedPluginFieldCount) || 0 : 0
+    readonly property int fieldPageCount: Math.max(1, Math.ceil(fieldCount / 12))
     readonly property var rows: Presentation.rows(effects, pipeline)
     readonly property string selectedPreset: pipeline === "input" ? selectedInputPreset : selectedOutputPreset
     readonly property bool ready: Presentation.controlsReady(effects)
@@ -48,7 +64,11 @@ Item {
         selectedPluginId = "";
         lastQueriedPluginId = "";
         lastKnownValues = ({});
+        fieldPage = 0;
+        availableBandCount = 32;
+        selectedChannel = "left";
         addingEffect = false;
+        outputPickerOpen = false;
         confirmRemove = false;
         selectionSync.restart();
         return true;
@@ -62,9 +82,11 @@ Item {
             selectedPluginId = currentChain.length > 0 ? currentChain[0].id : "";
             lastQueriedPluginId = "";
             lastKnownValues = ({});
+            fieldPage = 0;
+            selectedChannel = currentChain[0]?.pluginId === "midside_equalizer" ? "mid" : "left";
         }
         if (selectedPlugin && ready && lastQueriedPluginId !== selectedPluginId) {
-            const result = AudioService.queryEffectsPlugin(selectedPluginId);
+            const result = AudioService.queryEffectsPlugin(selectedPluginId, fieldPage, selectedBand, selectedChannel);
             if (result.accepted)
                 lastQueriedPluginId = selectedPluginId;
         }
@@ -73,14 +95,47 @@ Item {
     function selectPlugin(id) {
         if (selectedPluginId === id && effects.selectedPluginId === id)
             return false;
-        if (selectedPluginId !== id)
+        if (selectedPluginId !== id) {
             lastKnownValues = ({});
+            fieldPage = 0;
+            selectedBand = 0;
+            availableBandCount = 32;
+            selectedChannel = chain.find(plugin => plugin.id === id)?.pluginId === "midside_equalizer" ? "mid" : "left";
+        }
         selectedPluginId = id;
         confirmRemove = false;
         if (effects.selectedPluginId !== id)
             lastQueriedPluginId = "";
         selectionSync.restart();
         return true;
+    }
+
+    function changeFieldPage(next) {
+        const page = Math.max(0, Math.min(fieldPageCount - 1, next));
+        if (page === fieldPage)
+            return;
+        fieldPage = page;
+        lastQueriedPluginId = "";
+        selectionSync.restart();
+    }
+
+    function changeBand(next) {
+        const band = Math.max(0, Math.min(availableBandCount - 1, next));
+        if (band === selectedBand)
+            return;
+        selectedBand = band;
+        fieldPage = 0;
+        lastQueriedPluginId = "";
+        selectionSync.restart();
+    }
+
+    function changeChannel(next) {
+        if (next === selectedChannel)
+            return;
+        selectedChannel = next;
+        fieldPage = 0;
+        lastQueriedPluginId = "";
+        selectionSync.restart();
     }
 
     function requestProperty(name, value) {
@@ -127,7 +182,18 @@ Item {
         return result.accepted;
     }
 
+    function requestOutputRoute(value) {
+        const result = AudioService.setEffectsOutputRoute(value);
+        if (!result.accepted)
+            NotificationService.showError("Output route could not be changed", result.message, AudioPanelService.targetScreenName, "audio-effects-output-route", "Sound");
+        return result.accepted;
+    }
+
     function handleEscape() {
+        if (outputPickerOpen) {
+            outputPickerOpen = false;
+            return true;
+        }
         if (addingEffect) {
             addingEffect = false;
             return true;
@@ -185,15 +251,21 @@ Item {
             lastKnownValues = ({});
         } else if (effects?.selectedPluginId === selectedPluginId && effects?.busy === false && effects?.state === "ready") {
             lastKnownValues = effects.selectedPluginValues || ({});
+            if ((selectedPlugin?.pluginId === "equalizer" || selectedPlugin?.pluginId === "midside_equalizer") && Number.isInteger(effects.selectedPluginValues?.numBands))
+                availableBandCount = Math.max(1, Math.min(32, effects.selectedPluginValues.numBands));
         }
         selectionSync.restart();
     }
     onSectionChanged: {
         addingEffect = false;
+        outputPickerOpen = false;
         confirmRemove = false;
         selectionSync.restart();
     }
-    onPipelineChanged: selectionSync.restart()
+    onPipelineChanged: {
+        outputPickerOpen = false;
+        selectionSync.restart();
+    }
 
     Timer {
         id: selectionSync
@@ -214,8 +286,6 @@ Item {
                 root.lastQueriedPluginId = "";
                 selectionSync.restart();
             }
-            if (result?.kind === "add-exclusion" && result.accepted && result.pipeline === root.pipeline && exclusionInput.text.trim() === result.value)
-                exclusionInput.text = "";
             if (result?.accepted === false)
                 NotificationService.showError("Effects request failed", String(result?.message || "EasyEffects did not confirm the change."), AudioPanelService.targetScreenName, "audio-effects-result", "Sound");
         }
@@ -352,33 +422,240 @@ Item {
                 onPresetRequested: (targetPipeline, preset) => root.requestPreset(targetPipeline, preset)
             }
 
+            Flickable {
+                id: toolsScroll
+                anchors.fill: parent
+                visible: root.section === "tools" && !root.outputPickerOpen
+                enabled: !root.outputPickerOpen
+                opacity: root.outputPickerOpen ? 0 : 1
+                clip: true
+                contentHeight: toolsColumn.implicitHeight + Design.space12
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: MinimalScrollBar {}
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: root.outputPickerOpen ? Design.contentRevealDuration * 0.8 : Design.contentRevealDuration
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
+                SmoothScrollBehavior {
+                    target: toolsScroll
+                    wheelStep: 58
+                }
+
+                ColumnLayout {
+                    id: toolsColumn
+                    x: Design.space12
+                    width: parent.width - Design.space24
+                    spacing: Design.space8
+
+                    Text {
+                        visible: root.pipeline === "output"
+                        Layout.fillWidth: true
+                        text: "Effects output"
+                        color: Theme.textPrimary
+                        font.family: Design.fontText
+                        font.pixelSize: Design.typeBody
+                        font.weight: Font.DemiBold
+                    }
+
+                    Text {
+                        visible: root.pipeline === "output" && root.control.outputRouteSupported !== true
+                        Layout.fillWidth: true
+                        text: "Update the EasyEffects service to choose its output"
+                        color: Theme.textSecondary
+                        font.family: Design.fontText
+                        font.pixelSize: Design.typeCaption
+                    }
+
+                    Text {
+                        visible: root.pipeline === "output" && root.control.outputRouteSupported === true && !root.outputRoute.followDefault && root.systemOutputNode && root.outputRoute.device !== root.systemOutputNode.name
+                        Layout.fillWidth: true
+                        text: "Effects are playing through another device"
+                        color: Theme.textSecondary
+                        font.family: Design.fontText
+                        font.pixelSize: Design.typeCaption
+                    }
+
+                    AudioEffectsOptionRow {
+                        visible: root.pipeline === "output" && root.control.outputRouteSupported === true
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 48
+                        title: "Follow system output"
+                        description: root.systemOutputNode?.displayName || "Use the current default device"
+                        checked: root.outputRoute.followDefault === true
+                        controlEnabled: root.controlReady
+                        onToggled: enabled => {
+                            if (enabled)
+                                root.requestOutputRoute("default");
+                            else if (root.systemOutputNode?.name || root.outputRoute.device.length > 0)
+                                root.requestOutputRoute(root.systemOutputNode?.name || root.outputRoute.device);
+                        }
+                    }
+
+                    Item {
+                        visible: root.pipeline === "output" && root.control.outputRouteSupported === true
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 42
+
+                        HighlightableSurface {
+                            anchors.fill: parent
+                            interactive: root.controlReady
+                            hoverEnabled: true
+                            baseColor: "transparent"
+                            cornerRadius: Design.radiusControl
+                            accessibleName: "Choose EasyEffects output device"
+                            onSurfaceActivated: root.outputPickerOpen = true
+                        }
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: Design.space12
+                            anchors.right: chooseOutputGlyph.left
+                            anchors.rightMargin: Design.space8
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Choose output device"
+                            color: Theme.textPrimary
+                            font.family: Design.fontText
+                            font.pixelSize: Design.typeBody
+                            elide: Text.ElideRight
+                        }
+                        IslandGlyph {
+                            id: chooseOutputGlyph
+                            anchors.right: parent.right
+                            anchors.rightMargin: Design.space12
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 16
+                            height: 16
+                            name: "chevronRight"
+                            glyphColor: Theme.textSecondary
+                        }
+                    }
+
+                    Rectangle {
+                        visible: root.pipeline === "output"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 1
+                        color: Theme.separator
+                    }
+
+                    AudioEffectsOptionRow {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 48
+                        title: "Microphone monitoring"
+                        description: "Hear the processed microphone through the output"
+                        checked: root.effects.monitoring === true
+                        controlEnabled: root.ready && root.effects.monitoringKnown === true
+                        onToggled: enabled => root.requestSwitch("monitoring", enabled)
+                    }
+
+                    AudioEffectsOptionRow {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 48
+                        title: "Share desktop audio"
+                        description: "Expose output audio through EasyEffects' virtual source"
+                        checked: root.effects.sharing === true
+                        controlEnabled: root.ready && root.effects.sharingKnown === true
+                        onToggled: enabled => root.requestSwitch("sharing", enabled)
+                    }
+                }
+            }
+
             ColumnLayout {
                 anchors.fill: parent
                 anchors.leftMargin: Design.space12
                 anchors.rightMargin: Design.space12
-                visible: root.section === "tools"
+                visible: root.section === "tools" && root.outputPickerOpen
+                enabled: root.outputPickerOpen
+                opacity: root.outputPickerOpen ? 1 : 0
                 spacing: Design.space8
 
-                AudioEffectsOptionRow {
-                    Layout.fillWidth: true
-                    title: "Microphone monitoring"
-                    description: "Hear the processed microphone through the output"
-                    checked: root.effects.monitoring === true
-                    controlEnabled: root.ready && root.effects.monitoringKnown === true
-                    onToggled: enabled => root.requestSwitch("monitoring", enabled)
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: root.outputPickerOpen ? Design.contentRevealDuration : Design.contentRevealDuration * 0.8
+                        easing.type: Easing.OutCubic
+                    }
                 }
 
-                AudioEffectsOptionRow {
+                RowLayout {
                     Layout.fillWidth: true
-                    title: "Share desktop audio"
-                    description: "Expose output audio through EasyEffects' virtual source"
-                    checked: root.effects.sharing === true
-                    controlEnabled: root.ready && root.effects.sharingKnown === true
-                    onToggled: enabled => root.requestSwitch("sharing", enabled)
+                    Layout.preferredHeight: 42
+                    spacing: Design.space8
+
+                    GlyphButton {
+                        Layout.preferredWidth: 34
+                        Layout.preferredHeight: 34
+                        glyph: "chevronLeft"
+                        accessibleName: "Back to Effects tools"
+                        onActivated: root.outputPickerOpen = false
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Output device"
+                        color: Theme.textPrimary
+                        font.family: Design.fontText
+                        font.pixelSize: Design.typeBody
+                        font.weight: Font.DemiBold
+                    }
                 }
 
-                Item {
+                ListView {
+                    id: outputDeviceList
+                    Layout.fillWidth: true
                     Layout.fillHeight: true
+                    clip: true
+                    spacing: Design.space2
+                    model: [
+                        {
+                            name: "default",
+                            label: "System default"
+                        }
+                    ].concat(root.outputTargets.map(node => ({
+                                name: node.name,
+                                label: node.displayName
+                            })))
+                    reuseItems: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: MinimalScrollBar {}
+
+                    SmoothScrollBehavior {
+                        target: outputDeviceList
+                        wheelStep: 58
+                    }
+
+                    delegate: Item {
+                        required property var modelData
+                        width: outputDeviceList.width
+                        height: 48
+
+                        HighlightableSurface {
+                            anchors.fill: parent
+                            selected: modelData.name === "default" ? root.outputRoute.followDefault : !root.outputRoute.followDefault && root.outputRoute.device === modelData.name
+                            interactive: root.controlReady
+                            hoverEnabled: true
+                            baseColor: "transparent"
+                            accentColor: Theme.textSecondary
+                            cornerRadius: Design.radiusControl
+                            accessibleName: "Use " + modelData.label + " for EasyEffects output"
+                            onSurfaceActivated: {
+                                if (root.requestOutputRoute(modelData.name))
+                                    root.outputPickerOpen = false;
+                            }
+                        }
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: Design.space12
+                            anchors.right: parent.right
+                            anchors.rightMargin: Design.space12
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.label
+                            color: Theme.textPrimary
+                            font.family: Design.fontText
+                            font.pixelSize: Design.typeBody
+                            elide: Text.ElideRight
+                        }
+                    }
                 }
             }
 
@@ -389,54 +666,14 @@ Item {
                 visible: root.section === "exclusions"
                 spacing: Design.space8
 
-                RowLayout {
+                Text {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 40
-                    Layout.maximumHeight: 40
-                    spacing: Design.space8
-
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 40
-                        Text {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: exclusionInput.text.length === 0 && !exclusionInput.activeFocus
-                            text: "App or stream name"
-                            color: Theme.textTertiary
-                            font.family: Design.fontText
-                            font.pixelSize: Design.typeBody
-                        }
-                        TextInput {
-                            id: exclusionInput
-                            anchors.fill: parent
-                            verticalAlignment: TextInput.AlignVCenter
-                            enabled: root.controlReady
-                            color: Theme.textPrimary
-                            selectionColor: Theme.selection
-                            selectedTextColor: Theme.envelopeOpaque
-                            font.family: Design.fontText
-                            font.pixelSize: Design.typeBody
-                            maximumLength: 128
-                            onAccepted: root.requestControl("add-exclusion", text.trim(), -1)
-                            Accessible.name: "App or stream name to exclude"
-                        }
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            height: 1
-                            color: exclusionInput.activeFocus ? Theme.focusRing : Theme.separator
-                        }
-                    }
-                    GlyphButton {
-                        Layout.preferredWidth: 36
-                        Layout.preferredHeight: 36
-                        glyph: "plus"
-                        enabled: root.controlReady && exclusionInput.text.trim().length > 0
-                        accessibleName: "Add exclusion"
-                        onActivated: root.requestControl("add-exclusion", exclusionInput.text.trim(), -1)
-                    }
+                    Layout.preferredHeight: 28
+                    text: root.pipeline === "input" ? "Recording streams" : "Playback streams"
+                    color: Theme.textSecondary
+                    font.family: Design.fontText
+                    font.pixelSize: Design.typeBody
+                    font.weight: Font.Medium
                 }
 
                 Text {
@@ -448,32 +685,60 @@ Item {
                     font.pixelSize: Design.typeCaption
                 }
 
+                Text {
+                    Layout.fillWidth: true
+                    visible: root.exclusionRows.length === 0
+                    text: AudioService.inventoryLoaded ? "Play audio in an app to add it here" : "Discovering audio streams…"
+                    color: Theme.textTertiary
+                    font.family: Design.fontText
+                    font.pixelSize: Design.typeBody
+                }
+
                 ListView {
                     id: exclusionList
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
-                    model: root.exclusions
+                    model: root.exclusionRows
                     spacing: Design.space2
                     boundsBehavior: Flickable.StopAtBounds
                     reuseItems: true
                     ScrollBar.vertical: MinimalScrollBar {}
 
-                    delegate: Item {
-                        required property string modelData
-                        width: exclusionList.width
-                        height: 42
+                    SmoothScrollBehavior {
+                        target: exclusionList
+                        wheelStep: 58
+                    }
 
-                        Text {
+                    delegate: Item {
+                        required property var modelData
+                        width: exclusionList.width
+                        height: 52
+
+                        Column {
                             anchors.left: parent.left
                             anchors.right: removeExclusion.left
                             anchors.rightMargin: Design.space8
                             anchors.verticalCenter: parent.verticalCenter
-                            text: modelData
-                            color: Theme.textPrimary
-                            font.family: Design.fontText
-                            font.pixelSize: Design.typeBody
-                            elide: Text.ElideRight
+                            spacing: Design.space2
+
+                            Text {
+                                width: parent.width
+                                text: modelData.label
+                                color: Theme.textPrimary
+                                font.family: Design.fontText
+                                font.pixelSize: Design.typeBody
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                width: parent.width
+                                visible: modelData.name !== modelData.label || !modelData.active
+                                text: modelData.active ? modelData.name : "Not playing"
+                                color: Theme.textTertiary
+                                font.family: Design.fontText
+                                font.pixelSize: Design.typeCaption
+                                elide: Text.ElideRight
+                            }
                         }
                         GlyphButton {
                             id: removeExclusion
@@ -481,11 +746,10 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 36
                             height: 36
-                            glyph: "close"
-                            visible: root.control.supported === true
+                            glyph: modelData.excluded ? "close" : "plus"
                             enabled: root.controlReady
-                            accessibleName: "Remove " + modelData + " from exclusions"
-                            onActivated: root.requestControl("remove-exclusion", modelData, -1)
+                            accessibleName: (modelData.excluded ? "Remove " : "Exclude ") + modelData.label
+                            onActivated: root.requestControl(modelData.excluded ? "remove-exclusion" : "add-exclusion", modelData.name, -1)
                         }
                         Rectangle {
                             anchors.left: parent.left
@@ -818,6 +1082,84 @@ Item {
                                     font.family: Design.fontText
                                     font.pixelSize: Design.typeCaption
                                 }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 32
+                            visible: root.selectedPlugin?.pluginId === "equalizer" || root.selectedPlugin?.pluginId === "midside_equalizer"
+                            spacing: Design.space4
+                            GlyphButton {
+                                Layout.preferredWidth: 30
+                                Layout.preferredHeight: 30
+                                glyph: "chevronLeft"
+                                enabled: root.selectedBand > 0
+                                accessibleName: "Previous equalizer band"
+                                onActivated: root.changeBand(root.selectedBand - 1)
+                            }
+                            Text {
+                                text: "Band " + (root.selectedBand + 1)
+                                color: Theme.textSecondary
+                                font.family: Design.fontText
+                                font.pixelSize: Design.typeBody
+                            }
+                            GlyphButton {
+                                Layout.preferredWidth: 30
+                                Layout.preferredHeight: 30
+                                glyph: "chevronLeft"
+                                glyphRotation: 180
+                                enabled: root.selectedBand < root.availableBandCount - 1
+                                accessibleName: "Next equalizer band"
+                                onActivated: root.changeBand(root.selectedBand + 1)
+                            }
+                            Item {
+                                Layout.fillWidth: true
+                            }
+                            Text {
+                                text: root.selectedChannel.charAt(0).toUpperCase() + root.selectedChannel.slice(1)
+                                color: Theme.textSecondary
+                                font.family: Design.fontText
+                                font.pixelSize: Design.typeBody
+                            }
+                            GlyphButton {
+                                Layout.preferredWidth: 30
+                                Layout.preferredHeight: 30
+                                glyph: root.selectedChannel === "left" || root.selectedChannel === "mid" ? "chevronRight" : "chevronLeft"
+                                accessibleName: "Switch equalizer channel"
+                                onActivated: root.changeChannel(root.selectedPlugin?.pluginId === "midside_equalizer" ? root.selectedChannel === "mid" ? "side" : "mid" : root.selectedChannel === "left" ? "right" : "left")
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 30
+                            visible: root.fieldPageCount > 1
+                            spacing: Design.space4
+                            GlyphButton {
+                                Layout.preferredWidth: 30
+                                Layout.preferredHeight: 30
+                                glyph: "chevronLeft"
+                                enabled: root.fieldPage > 0
+                                accessibleName: "Previous effect controls"
+                                onActivated: root.changeFieldPage(root.fieldPage - 1)
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: (root.fieldPage + 1) + " / " + root.fieldPageCount
+                                color: Theme.textSecondary
+                                font.family: Design.fontMono
+                                font.pixelSize: Design.typeCaption
+                            }
+                            GlyphButton {
+                                Layout.preferredWidth: 30
+                                Layout.preferredHeight: 30
+                                glyph: "chevronLeft"
+                                glyphRotation: 180
+                                enabled: root.fieldPage < root.fieldPageCount - 1
+                                accessibleName: "Next effect controls"
+                                onActivated: root.changeFieldPage(root.fieldPage + 1)
                             }
                         }
 

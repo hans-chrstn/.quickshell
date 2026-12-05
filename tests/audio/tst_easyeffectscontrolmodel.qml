@@ -36,4 +36,14 @@ TestCase {
         verify(Control.containsExpected("add-exclusion", [], ["quickshell"], "quickshell"));
         verify(Control.containsExpected("remove-exclusion", ["quickshell"], [], "quickshell"));
     }
+
+    function test_outputRouteUsesValidatedCommandsAndReadback() {
+        compare(Control.outputRouteCommand("default"), "qs_output_follow:1");
+        compare(Control.outputRouteCommand("alsa_output.usb-USB Audio"), "qs_output_target:alsa_output.usb-USB%20Audio");
+        compare(Control.outputRouteCommand("bad\nname"), "");
+        compare(Control.parseOutputRoute("ok:0:alsa_output.usb-USB%20Audio").device, "alsa_output.usb-USB Audio");
+        compare(Control.parseOutputRoute("ok:1:alsa_output.usb-USB%20Audio").followDefault, true);
+        compare(Control.parseOutputRoute("error:invalid-command").accepted, false);
+        compare(Control.parseOutputRoute("ok:2:device").accepted, false);
+    }
 }

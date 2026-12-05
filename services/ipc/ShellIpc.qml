@@ -10,6 +10,8 @@ import qs.services.controlcenter
 import qs.services.capture
 import qs.services.network
 import qs.services.display
+import qs.services.filechooser
+import qs.services.screenpicker
 import qs.services.hardware
 import qs.services.island
 import qs.services.launcher
@@ -30,6 +32,29 @@ import "JsonFormat.js" as JsonFormat
 
 IpcHandler {
     target: "new-shell"
+
+    function fileChooserPreview(mode: string, screenName: string): bool {
+        return FileChooserService.preview(mode, screenName);
+    }
+    function fileChooserClose(): void {
+        FileChooserService.cancel();
+    }
+    function fileChooserStatus(): string {
+        return JsonFormat.stringify(FileChooserService.snapshot());
+    }
+    function screenPickerPreview(screenName: string): bool {
+        return ScreenPickerService.preview(screenName);
+    }
+    function screenPickerClose(): void {
+        ScreenPickerService.cancel();
+    }
+    function screenPickerStatus(): string {
+        return JsonFormat.stringify({
+            active: ScreenPickerService.active,
+            targetScreenName: ScreenPickerService.targetScreenName,
+            regionMode: ScreenPickerService.regionMode
+        });
+    }
 
     function launcher(): void {
         LauncherService.toggle();
@@ -331,6 +356,9 @@ IpcHandler {
     }
     function audioEffectsRemoveExclusion(pipeline: string, name: string): string {
         return JsonFormat.stringify(AudioService.removeEffectsExclusion(pipeline, name));
+    }
+    function audioEffectsSetOutputRoute(value: string): string {
+        return JsonFormat.stringify(AudioService.setEffectsOutputRoute(value));
     }
     function audioEffectsSelectSection(section: string): bool {
         return AudioPanelService.selectEffectsSection(section);

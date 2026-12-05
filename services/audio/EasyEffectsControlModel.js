@@ -51,6 +51,52 @@ function command(kind, target, value, position) {
     return "";
 }
 
+function outputRouteCommand(value) {
+    if (value === "default")
+        return "qs_output_follow:1";
+    const name = String(value || "");
+    if (name.length === 0 || name.length > 256 || name !== name.trim() || /[\x00-\x1f\x7f]/.test(name))
+        return "";
+    return "qs_output_target:" + encodeURIComponent(name);
+}
+
+function parseOutputRoute(value) {
+    const parsed = parseResponse(value);
+    if (!parsed.accepted || parsed.code !== "ok")
+        return {
+            accepted: false,
+            code: parsed.code,
+            followDefault: false,
+            device: ""
+        };
+    const match = /^([01]):(.*)$/.exec(parsed.payload);
+    if (!match)
+        return {
+            accepted: false,
+            code: "invalid-response",
+            followDefault: false,
+            device: ""
+        };
+    try {
+        const device = decodeURIComponent(match[2]);
+        if (device.length > 256 || /[\x00-\x1f\x7f]/.test(device))
+            throw new Error("Invalid output device");
+        return {
+            accepted: true,
+            code: "ok",
+            followDefault: match[1] === "1",
+            device: device
+        };
+    } catch (error) {
+        return {
+            accepted: false,
+            code: "invalid-response",
+            followDefault: false,
+            device: ""
+        };
+    }
+}
+
 function parseResponse(value) {
     const text = String(value || "").trim();
     if (text === "qs-ee-v1:chain,exclusions")

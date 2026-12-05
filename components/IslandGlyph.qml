@@ -150,6 +150,40 @@ Canvas {
             ctx.lineTo(7.3, 10.8);
             ctx.closePath();
             ctx.stroke();
+        } else if (root.name === "monitor") {
+            ctx.beginPath();
+            ctx.moveTo(3.5, 2.8);
+            ctx.lineTo(13.5, 2.8);
+            ctx.quadraticCurveTo(15.1, 2.8, 15.1, 4.4);
+            ctx.lineTo(15.1, 10.6);
+            ctx.quadraticCurveTo(15.1, 12.2, 13.5, 12.2);
+            ctx.lineTo(3.5, 12.2);
+            ctx.quadraticCurveTo(1.9, 12.2, 1.9, 10.6);
+            ctx.lineTo(1.9, 4.4);
+            ctx.quadraticCurveTo(1.9, 2.8, 3.5, 2.8);
+            ctx.moveTo(8.5, 12.2);
+            ctx.lineTo(8.5, 14.3);
+            ctx.moveTo(5.5, 14.3);
+            ctx.lineTo(11.5, 14.3);
+            ctx.stroke();
+        } else if (root.name === "window") {
+            ctx.beginPath();
+            ctx.moveTo(3.7, 2.5);
+            ctx.lineTo(13.3, 2.5);
+            ctx.quadraticCurveTo(15, 2.5, 15, 4.2);
+            ctx.lineTo(15, 12.8);
+            ctx.quadraticCurveTo(15, 14.5, 13.3, 14.5);
+            ctx.lineTo(3.7, 14.5);
+            ctx.quadraticCurveTo(2, 14.5, 2, 12.8);
+            ctx.lineTo(2, 4.2);
+            ctx.quadraticCurveTo(2, 2.5, 3.7, 2.5);
+            ctx.moveTo(2, 6.2);
+            ctx.lineTo(15, 6.2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(4.4, 4.4, 0.45, 0, Math.PI * 2);
+            ctx.arc(6.4, 4.4, 0.45, 0, Math.PI * 2);
+            ctx.fill();
         } else if (root.name === "crop") {
             ctx.beginPath();
             ctx.moveTo(5.0, 2.3);

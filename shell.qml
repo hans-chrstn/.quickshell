@@ -14,6 +14,8 @@ import qs.services.config
 import qs.services.controlcenter
 import qs.services.capture
 import qs.services.display
+import qs.services.filechooser
+import qs.services.screenpicker
 import qs.services.island
 import qs.services.launcher
 import qs.services.notifications
@@ -128,6 +130,24 @@ ShellRoot {
         delegate: LocalPanels.CaptureRegionWindow {
             required property var modelData
             screen: modelData
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        delegate: FileChooserWindow {
+            required property var modelData
+            variantScreen: modelData
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        delegate: ScreenPickerWindow {
+            required property var modelData
+            variantScreen: modelData
         }
     }
 

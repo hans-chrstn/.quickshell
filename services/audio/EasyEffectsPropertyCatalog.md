@@ -1,0 +1,928 @@
+# Plugin Properties
+
+The following properties can be modified or queried via the [local server](../user_interface/local_server.md).
+
+| Plugin ID | Property | Type | Default |
+| :--- | :--- | :--- | :--- |
+| **autogain** | `bypass` | Bool | `false` |
+| **autogain** | `inputGain` | Double | `0` |
+| **autogain** | `outputGain` | Double | `0` |
+| **autogain** | `target` | Double | `-23` |
+| **autogain** | `reference` | Enum | `3` <br><small>(Choices: 0: `Momentary`, 1: `Shortterm`, 2: `Integrated`, 3: `Geometric Mean (MSI)`, 4: `Geometric Mean (MS)`, 5: `Geometric Mean (MI)`, 6: `Geometric Mean (SI)`)</small> |
+| **autogain** | `maximumHistory` | Int | `15` |
+| **autogain** | `silenceThreshold` | Double | `-70` |
+| **autogain** | `forceSilence` | Bool | `false` |
+| **autotune** | `bypass` | Bool | `false` |
+| **autotune** | `inputGain` | Double | `0` |
+| **autotune** | `outputGain` | Double | `0` |
+| **autotune** | `mode` | Enum | `0` <br><small>(Choices: 0: `Auto`, 1: `Manual`)</small> |
+| **autotune** | `channelFilter` | Int | `0` |
+| **autotune** | `tuning` | Double | `440.0` |
+| **autotune** | `bias` | Double | `0.5` |
+| **autotune** | `filter` | Double | `0.1` |
+| **autotune** | `correction` | Double | `1.0` |
+| **autotune** | `offset` | Double | `0.0` |
+| **autotune** | `bendRange` | Double | `2.0` |
+| **autotune** | `fastMode` | Bool | `false` |
+| **autotune** | `noteC` | Bool | `true` |
+| **autotune** | `noteCSharp` | Bool | `true` |
+| **autotune** | `noteD` | Bool | `true` |
+| **autotune** | `noteDSharp` | Bool | `true` |
+| **autotune** | `noteE` | Bool | `true` |
+| **autotune** | `noteF` | Bool | `true` |
+| **autotune** | `noteFSharp` | Bool | `true` |
+| **autotune** | `noteG` | Bool | `true` |
+| **autotune** | `noteGSharp` | Bool | `true` |
+| **autotune** | `noteA` | Bool | `true` |
+| **autotune** | `noteASharp` | Bool | `true` |
+| **autotune** | `noteB` | Bool | `true` |
+| **bass_enhancer** | `bypass` | Bool | `false` |
+| **bass_enhancer** | `inputGain` | Double | `0` |
+| **bass_enhancer** | `outputGain` | Double | `0` |
+| **bass_enhancer** | `amount` | Double | `0` |
+| **bass_enhancer** | `harmonics` | Double | `8.5` |
+| **bass_enhancer** | `scope` | Double | `100` |
+| **bass_enhancer** | `floor` | Double | `20` |
+| **bass_enhancer** | `blend` | Double | `0` |
+| **bass_enhancer** | `floorActive` | Bool | `false` |
+| **bass_enhancer** | `listen` | Bool | `false` |
+| **bass_loudness** | `bypass` | Bool | `false` |
+| **bass_loudness** | `inputGain` | Double | `0` |
+| **bass_loudness** | `outputGain` | Double | `0` |
+| **bass_loudness** | `loudness` | Double | `-3.1` |
+| **bass_loudness** | `output` | Double | `-6` |
+| **bass_loudness** | `link` | Double | `-9.1` |
+| **compressor** | `bypass` | Bool | `false` |
+| **compressor** | `inputGain` | Double | `0` |
+| **compressor** | `outputGain` | Double | `0` |
+| **compressor** | `dry` | Double | `-80.01` |
+| **compressor** | `wet` | Double | `0` |
+| **compressor** | `mode` | Enum | `0` <br><small>(Choices: 0: `Downward`, 1: `Upward`, 2: `Boosting`)</small> |
+| **compressor** | `attack` | Double | `20` |
+| **compressor** | `release` | Double | `100` |
+| **compressor** | `releaseThreshold` | Double | `-80.01` |
+| **compressor** | `threshold` | Double | `-12` |
+| **compressor** | `ratio` | Double | `4` |
+| **compressor** | `knee` | Double | `-6` |
+| **compressor** | `makeup` | Double | `0` |
+| **compressor** | `boostAmount` | Double | `6` |
+| **compressor** | `boostThreshold` | Double | `-72` |
+| **compressor** | `sidechainListen` | Bool | `false` |
+| **compressor** | `sidechainType` | Enum | `0` <br><small>(Choices: 0: `Feed-forward`, 1: `Feed-back`, 2: `External`, 3: `Link`)</small> |
+| **compressor** | `sidechainMode` | Enum | `0` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `Low-Pass`, 3: `SMA`)</small> |
+| **compressor** | `stereoSplit` | Bool | `false` |
+| **compressor** | `sidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **compressor** | `stereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **compressor** | `sidechainPreamp` | Double | `0` |
+| **compressor** | `sidechainReactivity` | Double | `10` |
+| **compressor** | `sidechainLookahead` | Double | `0` |
+| **compressor** | `hpfMode` | Enum | `0` <br><small>(Choices: 0: `Off`, 1: `12 dB/oct`, 2: `24 dB/oct`, 3: `36 dB/oct`)</small> |
+| **compressor** | `hpfFrequency` | Double | `10` |
+| **compressor** | `lpfMode` | Enum | `0` <br><small>(Choices: 0: `Off`, 1: `12 dB/oct`, 2: `24 dB/oct`, 3: `36 dB/oct`)</small> |
+| **compressor** | `lpfFrequency` | Double | `20000` |
+| **compressor** | `sidechainInputDevice` | String | `*calculated*` |
+| **compressor** | `inputToSidechain` | Double | `-80.01` |
+| **compressor** | `inputToLink` | Double | `-80.01` |
+| **compressor** | `sidechainToInput` | Double | `-80.01` |
+| **compressor** | `sidechainToLink` | Double | `-80.01` |
+| **compressor** | `linkToSidechain` | Double | `-80.01` |
+| **compressor** | `linkToInput` | Double | `-80.01` |
+| **convolver** | `bypass` | Bool | `false` |
+| **convolver** | `inputGain` | Double | `0` |
+| **convolver** | `outputGain` | Double | `0` |
+| **convolver** | `kernelName` | String | `""` |
+| **convolver** | `irWidth` | Int | `100` |
+| **convolver** | `autogain` | Bool | `true` |
+| **convolver** | `dry` | Double | `-100` |
+| **convolver** | `wet` | Double | `0` |
+| **convolver** | `targetSofaAzimuth` | Double | `0` |
+| **convolver** | `targetSofaElevation` | Double | `0` |
+| **convolver** | `targetSofaRadius` | Double | `1.0` |
+| **crossfeed** | `bypass` | Bool | `false` |
+| **crossfeed** | `inputGain` | Double | `0` |
+| **crossfeed** | `outputGain` | Double | `0` |
+| **crossfeed** | `fcut` | Int | `700` |
+| **crossfeed** | `feed` | Double | `4.5` |
+| **crosstalk_canceller** | `bypass` | Bool | `false` |
+| **crosstalk_canceller** | `inputGain` | Double | `0` |
+| **crosstalk_canceller** | `outputGain` | Double | `0` |
+| **crosstalk_canceller** | `phantomCenterOnly` | Bool | `false` |
+| **crosstalk_canceller** | `delayUs` | Double | `313` |
+| **crosstalk_canceller** | `decayDb` | Double | `-2` |
+| **crusher** | `bypass` | Bool | `false` |
+| **crusher** | `inputGain` | Double | `0` |
+| **crusher** | `outputGain` | Double | `0` |
+| **crusher** | `mode` | Enum | `0` <br><small>(Choices: 0: `Linear`, 1: `Logarithmic`)</small> |
+| **crusher** | `bitReduction` | Double | `4.0` |
+| **crusher** | `morph` | Double | `0.5` |
+| **crusher** | `dc` | Double | `0` |
+| **crusher** | `antiAliasing` | Double | `0.5` |
+| **crusher** | `sampleReduction` | Int | `1` |
+| **crusher** | `lfoActive` | Bool | `false` |
+| **crusher** | `lfoRange` | Int | `20` |
+| **crusher** | `lfoRate` | Double | `0.3` |
+| **crystalizer** | `bypass` | Bool | `false` |
+| **crystalizer** | `inputGain` | Double | `0` |
+| **crystalizer** | `outputGain` | Double | `0` |
+| **crystalizer** | `adaptiveIntensity` | Bool | `true` |
+| **crystalizer** | `oversampling` | Bool | `true` |
+| **crystalizer** | `oversamplingQuality` | Double | `5` |
+| **crystalizer** | `useFixedQuantum` | Bool | `false` |
+| **crystalizer** | `transitionBand` | Double | `120` |
+| **crystalizer** | `intensityBand0` | Double | `0` |
+| **crystalizer** | `intensityBand1` | Double | `0` |
+| **crystalizer** | `intensityBand2` | Double | `-2` |
+| **crystalizer** | `intensityBand3` | Double | `0` |
+| **crystalizer** | `intensityBand4` | Double | `0` |
+| **crystalizer** | `intensityBand5` | Double | `0` |
+| **crystalizer** | `intensityBand6` | Double | `0` |
+| **crystalizer** | `intensityBand7` | Double | `0` |
+| **crystalizer** | `intensityBand8` | Double | `0` |
+| **crystalizer** | `intensityBand9` | Double | `0` |
+| **crystalizer** | `intensityBand10` | Double | `0` |
+| **crystalizer** | `intensityBand11` | Double | `0` |
+| **crystalizer** | `intensityBand12` | Double | `0` |
+| **crystalizer** | `muteBand0` | Bool | `false` |
+| **crystalizer** | `muteBand1` | Bool | `false` |
+| **crystalizer** | `muteBand2` | Bool | `false` |
+| **crystalizer** | `muteBand3` | Bool | `false` |
+| **crystalizer** | `muteBand4` | Bool | `false` |
+| **crystalizer** | `muteBand5` | Bool | `false` |
+| **crystalizer** | `muteBand6` | Bool | `false` |
+| **crystalizer** | `muteBand7` | Bool | `false` |
+| **crystalizer** | `muteBand8` | Bool | `false` |
+| **crystalizer** | `muteBand9` | Bool | `false` |
+| **crystalizer** | `muteBand10` | Bool | `false` |
+| **crystalizer** | `muteBand11` | Bool | `false` |
+| **crystalizer** | `muteBand12` | Bool | `false` |
+| **crystalizer** | `bypassBand0` | Bool | `false` |
+| **crystalizer** | `bypassBand1` | Bool | `false` |
+| **crystalizer** | `bypassBand2` | Bool | `false` |
+| **crystalizer** | `bypassBand3` | Bool | `false` |
+| **crystalizer** | `bypassBand4` | Bool | `false` |
+| **crystalizer** | `bypassBand5` | Bool | `false` |
+| **crystalizer** | `bypassBand6` | Bool | `false` |
+| **crystalizer** | `bypassBand7` | Bool | `false` |
+| **crystalizer** | `bypassBand8` | Bool | `false` |
+| **crystalizer** | `bypassBand9` | Bool | `false` |
+| **crystalizer** | `bypassBand10` | Bool | `false` |
+| **crystalizer** | `bypassBand11` | Bool | `false` |
+| **crystalizer** | `bypassBand12` | Bool | `false` |
+| **deepfilternet** | `bypass` | Bool | `false` |
+| **deepfilternet** | `inputGain` | Double | `0` |
+| **deepfilternet** | `outputGain` | Double | `0` |
+| **deepfilternet** | `model` | Enum | `0` <br><small>(Choices: 0: `DeepFilterNet`, 1: `DPDFNet`)</small> |
+| **deepfilternet** | `monoProcessing` | Bool | `false` |
+| **deepfilternet** | `attenuationLimit` | Double | `100` |
+| **deepfilternet** | `minProcessingThreshold` | Double | `-10` |
+| **deepfilternet** | `maxErbProcessingThreshold` | Double | `30` |
+| **deepfilternet** | `maxDfProcessingThreshold` | Double | `20` |
+| **deepfilternet** | `minProcessingBuffer` | Int | `0` |
+| **deepfilternet** | `postFilterBeta` | Double | `0.02` |
+| **deesser** | `bypass` | Bool | `false` |
+| **deesser** | `inputGain` | Double | `0` |
+| **deesser** | `outputGain` | Double | `0` |
+| **deesser** | `detection` | Enum | `0` <br><small>(Choices: 0: `RMS`, 1: `Peak`)</small> |
+| **deesser** | `mode` | Enum | `0` <br><small>(Choices: 0: `Wide`, 1: `Split`)</small> |
+| **deesser** | `threshold` | Double | `-18` |
+| **deesser** | `ratio` | Double | `3` |
+| **deesser** | `laxity` | Int | `15` |
+| **deesser** | `makeup` | Double | `0` |
+| **deesser** | `f1Freq` | Double | `6000` |
+| **deesser** | `f2Freq` | Double | `4500` |
+| **deesser** | `f1Level` | Double | `0` |
+| **deesser** | `f2Level` | Double | `12` |
+| **deesser** | `f2Q` | Double | `1` |
+| **deesser** | `scListen` | Bool | `false` |
+| **delay** | `bypass` | Bool | `false` |
+| **delay** | `inputGain` | Double | `0` |
+| **delay** | `outputGain` | Double | `0` |
+| **delay** | `dryL` | Double | `-80.01` |
+| **delay** | `dryR` | Double | `-80.01` |
+| **delay** | `wetL` | Double | `0` |
+| **delay** | `wetR` | Double | `0` |
+| **delay** | `modeL` | Enum | `2` <br><small>(Choices: 0: `Samples`, 1: `Distance`, 2: `Time`)</small> |
+| **delay** | `modeR` | Enum | `2` <br><small>(Choices: 0: `Samples`, 1: `Distance`, 2: `Time`)</small> |
+| **delay** | `timeL` | Double | `0` |
+| **delay** | `timeR` | Double | `0` |
+| **delay** | `invertPhaseL` | Bool | `false` |
+| **delay** | `invertPhaseR` | Bool | `false` |
+| **delay** | `sampleL` | Double | `0` |
+| **delay** | `sampleR` | Double | `0` |
+| **delay** | `metersL` | Double | `0` |
+| **delay** | `metersR` | Double | `0` |
+| **delay** | `centimetersL` | Double | `0` |
+| **delay** | `centimetersR` | Double | `0` |
+| **delay** | `temperatureL` | Double | `20` |
+| **delay** | `temperatureR` | Double | `20` |
+| **echo_canceller** | `bypass` | Bool | `false` |
+| **echo_canceller** | `inputGain` | Double | `0` |
+| **echo_canceller** | `outputGain` | Double | `0` |
+| **echo_canceller** | `enableEchoCanceller` | Bool | `true` |
+| **echo_canceller** | `echoCancellerMobileMode` | Bool | `false` |
+| **echo_canceller** | `echoCancellerEnforceHighPass` | Bool | `true` |
+| **echo_canceller** | `enableNoiseSuppression` | Bool | `true` |
+| **echo_canceller** | `noiseSuppressionLevel` | Enum | `1` <br><small>(Choices: 0: `Low`, 1: `Moderate`, 2: `High`, 3: `VeryHigh`)</small> |
+| **echo_canceller** | `enableHighPassFilter` | Bool | `true` |
+| **echo_canceller** | `highPassFilterFullBand` | Bool | `true` |
+| **echo_canceller** | `enableAGC` | Bool | `true` |
+| **equalizer** | `bypass` | Bool | `false` |
+| **equalizer** | `inputGain` | Double | `0` |
+| **equalizer** | `outputGain` | Double | `0` |
+| **equalizer** | `numBands` | Int | `32` |
+| **equalizer** | `mode` | Enum | `0` <br><small>(Choices: 0: `IIR`, 1: `FIR`, 2: `FFT`, 3: `SPM`)</small> |
+| **equalizer** | `splitChannels` | Bool | `false` |
+| **equalizer** | `balance` | Double | `0` |
+| **equalizer** | `pitchLeft` | Double | `0` |
+| **equalizer** | `pitchRight` | Double | `0` |
+| **equalizer** | `viewLeftChannel` | Bool | `true` |
+| **equalizer** | `decramp` | Enum | `0` <br><small>(Choices: 0: `Off`, 1: `x2`, 2: `x3`, 3: `x4`, 4: `x6`, 5: `x8`)</small> |
+| **exciter** | `bypass` | Bool | `false` |
+| **exciter** | `inputGain` | Double | `0` |
+| **exciter** | `outputGain` | Double | `0` |
+| **exciter** | `amount` | Double | `0` |
+| **exciter** | `harmonics` | Double | `8.5` |
+| **exciter** | `scope` | Double | `7500` |
+| **exciter** | `ceil` | Double | `16000` |
+| **exciter** | `blend` | Double | `0` |
+| **exciter** | `ceilActive` | Bool | `false` |
+| **exciter** | `listen` | Bool | `false` |
+| **expander** | `bypass` | Bool | `false` |
+| **expander** | `inputGain` | Double | `0` |
+| **expander** | `outputGain` | Double | `0` |
+| **expander** | `dry` | Double | `-80.01` |
+| **expander** | `wet` | Double | `0` |
+| **expander** | `mode` | Enum | `1` <br><small>(Choices: 0: `Downward`, 1: `Upward`)</small> |
+| **expander** | `attack` | Double | `20` |
+| **expander** | `release` | Double | `100` |
+| **expander** | `releaseThreshold` | Double | `-80.01` |
+| **expander** | `threshold` | Double | `-12` |
+| **expander** | `ratio` | Double | `4` |
+| **expander** | `knee` | Double | `-6` |
+| **expander** | `makeup` | Double | `0` |
+| **expander** | `sidechainListen` | Bool | `false` |
+| **expander** | `sidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **expander** | `sidechainMode` | Enum | `0` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `Low-Pass`, 3: `SMA`)</small> |
+| **expander** | `stereoSplit` | Bool | `false` |
+| **expander** | `sidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **expander** | `stereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **expander** | `sidechainPreamp` | Double | `0` |
+| **expander** | `sidechainReactivity` | Double | `10` |
+| **expander** | `sidechainLookahead` | Double | `0` |
+| **expander** | `hpfMode` | Enum | `0` <br><small>(Choices: 0: `Off`, 1: `12 dB/oct`, 2: `24 dB/oct`, 3: `36 dB/oct`)</small> |
+| **expander** | `hpfFrequency` | Double | `10` |
+| **expander** | `lpfMode` | Enum | `0` <br><small>(Choices: 0: `Off`, 1: `12 dB/oct`, 2: `24 dB/oct`, 3: `36 dB/oct`)</small> |
+| **expander** | `lpfFrequency` | Double | `20000` |
+| **expander** | `sidechainInputDevice` | String | `*calculated*` |
+| **expander** | `inputToSidechain` | Double | `-80.01` |
+| **expander** | `inputToLink` | Double | `-80.01` |
+| **expander** | `sidechainToInput` | Double | `-80.01` |
+| **expander** | `sidechainToLink` | Double | `-80.01` |
+| **expander** | `linkToSidechain` | Double | `-80.01` |
+| **expander** | `linkToInput` | Double | `-80.01` |
+| **filter** | `bypass` | Bool | `false` |
+| **filter** | `inputGain` | Double | `0` |
+| **filter** | `outputGain` | Double | `0` |
+| **filter** | `type` | Enum | `0` <br><small>(Choices: 0: `Low-pass`, 1: `High-pass`, 2: `Low-shelf`, 3: `High-shelf`, 4: `Bell`, 5: `Band-pass`, 6: `Notch`, 7: `Resonance`, 8: `Ladder-pass`, 9: `Ladder-rejection`, 10: `All-pass`)</small> |
+| **filter** | `equalMode` | Enum | `0` <br><small>(Choices: 0: `IIR`, 1: `FIR`, 2: `FFT`, 3: `SPM`)</small> |
+| **filter** | `mode` | Enum | `0` <br><small>(Choices: 0: `RLC (BT)`, 1: `RLC (MT)`, 2: `BWC (BT)`, 3: `BWC (MT)`, 4: `LRX (BT)`, 5: `LRX (MT)`, 6: `APO (DR)`)</small> |
+| **filter** | `slope` | Enum | `0` <br><small>(Choices: 0: `x1`, 1: `x2`, 2: `x3`, 3: `x4`, 4: `x6`, 5: `x8`, 6: `x12`, 7: `x16`)</small> |
+| **filter** | `frequency` | Double | `2000` |
+| **filter** | `width` | Double | `4.0` |
+| **filter** | `quality` | Double | `0.0` |
+| **filter** | `gain` | Double | `0` |
+| **filter** | `balance` | Double | `0` |
+| **filter** | `decramp` | Enum | `0` <br><small>(Choices: 0: `Off`, 1: `x2`, 2: `x3`, 3: `x4`, 4: `x6`, 5: `x8`)</small> |
+| **gate** | `bypass` | Bool | `false` |
+| **gate** | `inputGain` | Double | `0` |
+| **gate** | `outputGain` | Double | `0` |
+| **gate** | `dry` | Double | `-80.01` |
+| **gate** | `wet` | Double | `0` |
+| **gate** | `mode` | Enum | `0` <br><small>(Choices: 0: `Downward`, 1: `Upward`, 2: `Boosting`)</small> |
+| **gate** | `attack` | Double | `20` |
+| **gate** | `release` | Double | `100` |
+| **gate** | `curveThreshold` | Double | `-24` |
+| **gate** | `curveZone` | Double | `-6` |
+| **gate** | `hysteresis` | Bool | `false` |
+| **gate** | `hysteresisThreshold` | Double | `-12` |
+| **gate** | `hysteresisZone` | Double | `-6` |
+| **gate** | `reduction` | Double | `-24` |
+| **gate** | `makeup` | Double | `0` |
+| **gate** | `sidechainListen` | Bool | `false` |
+| **gate** | `sidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **gate** | `sidechainMode` | Enum | `0` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `Low-Pass`, 3: `SMA`)</small> |
+| **gate** | `stereoSplit` | Bool | `false` |
+| **gate** | `sidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **gate** | `stereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **gate** | `sidechainPreamp` | Double | `0` |
+| **gate** | `sidechainReactivity` | Double | `10` |
+| **gate** | `sidechainLookahead` | Double | `0` |
+| **gate** | `hpfMode` | Enum | `0` <br><small>(Choices: 0: `Off`, 1: `12 dB/oct`, 2: `24 dB/oct`, 3: `36 dB/oct`)</small> |
+| **gate** | `hpfFrequency` | Double | `10` |
+| **gate** | `lpfMode` | Enum | `0` <br><small>(Choices: 0: `Off`, 1: `12 dB/oct`, 2: `24 dB/oct`, 3: `36 dB/oct`)</small> |
+| **gate** | `lpfFrequency` | Double | `20000` |
+| **gate** | `sidechainInputDevice` | String | `*calculated*` |
+| **gate** | `inputToSidechain` | Double | `-80.01` |
+| **gate** | `inputToLink` | Double | `-80.01` |
+| **gate** | `sidechainToInput` | Double | `-80.01` |
+| **gate** | `sidechainToLink` | Double | `-80.01` |
+| **gate** | `linkToSidechain` | Double | `-80.01` |
+| **gate** | `linkToInput` | Double | `-80.01` |
+| **harmonizer** | `bypass` | Bool | `false` |
+| **harmonizer** | `inputGain` | Double | `0` |
+| **harmonizer** | `outputGain` | Double | `0` |
+| **harmonizer** | `dryWet` | Int | `63` |
+| **harmonizer** | `intervalLeft` | Int | `4` |
+| **harmonizer** | `intervalRight` | Int | `7` |
+| **harmonizer** | `note` | Int | `0` |
+| **harmonizer** | `chord` | Int | `0` |
+| **harmonizer** | `chordMode` | Bool | `true` |
+| **harmonizer** | `gainLeft` | Int | `0` |
+| **harmonizer** | `gainRight` | Int | `0` |
+| **level_meter** | `bypass` | Bool | `false` |
+| **limiter** | `bypass` | Bool | `false` |
+| **limiter** | `inputGain` | Double | `0` |
+| **limiter** | `outputGain` | Double | `0` |
+| **limiter** | `mode` | Enum | `0` <br><small>(Choices: 0: `Herm Thin`, 1: `Herm Wide`, 2: `Herm Tail`, 3: `Herm Duck`, 4: `Exp Thin`, 5: `Exp Wide`, 6: `Exp Tail`, 7: `Exp Duck`, 8: `Line Thin`, 9: `Line Wide`, 10: `Line Tail`, 11: `Line Duck`)</small> |
+| **limiter** | `oversampling` | Enum | `0` <br><small>(Choices: 0: `None`, 1: `Half x2/16 bit`, 2: `Half x2/24 bit`, 3: `Half x3/16 bit`, 4: `Half x3/24 bit`, 5: `Half x4/16 bit`, 6: `Half x4/24 bit`, 7: `Half x6/16 bit`, 8: `Half x6/24 bit`, 9: `Half x8/16 bit`, 10: `Half x8/24 bit`, 11: `Full x2/16 bit`, 12: `Full x2/24 bit`, 13: `Full x3/16 bit`, 14: `Full x3/24 bit`, 15: `Full x4/16 bit`, 16: `Full x4/24 bit`, 17: `Full x6/16 bit`, 18: `Full x6/24 bit`, 19: `Full x8/16 bit`, 20: `Full x8/24 bit`, 21: `True Peak/16 bit`, 22: `True Peak/24 bit`)</small> |
+| **limiter** | `dithering` | Enum | `0` <br><small>(Choices: 0: `None`, 1: `7bit`, 2: `8bit`, 3: `11bit`, 4: `12bit`, 5: `15bit`, 6: `16bit`, 7: `23bit`, 8: `24bit`)</small> |
+| **limiter** | `sidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **limiter** | `lookahead` | Double | `5` |
+| **limiter** | `attack` | Double | `5` |
+| **limiter** | `release` | Double | `5` |
+| **limiter** | `threshold` | Double | `0` |
+| **limiter** | `gainBoost` | Bool | `true` |
+| **limiter** | `sidechainPreamp` | Double | `0` |
+| **limiter** | `stereoLink` | Double | `100` |
+| **limiter** | `alr` | Bool | `false` |
+| **limiter** | `alrAttack` | Double | `5` |
+| **limiter** | `alrRelease` | Double | `50` |
+| **limiter** | `alrKnee` | Double | `0` |
+| **limiter** | `alrKneeSmooth` | Double | `-5` |
+| **limiter** | `sidechainInputDevice` | String | `*calculated*` |
+| **limiter** | `inputToSidechain` | Double | `-80.01` |
+| **limiter** | `inputToLink` | Double | `-80.01` |
+| **limiter** | `sidechainToInput` | Double | `-80.01` |
+| **limiter** | `sidechainToLink` | Double | `-80.01` |
+| **limiter** | `linkToSidechain` | Double | `-80.01` |
+| **limiter** | `linkToInput` | Double | `-80.01` |
+| **loudness** | `bypass` | Bool | `false` |
+| **loudness** | `inputGain` | Double | `0` |
+| **loudness** | `outputGain` | Double | `0` |
+| **loudness** | `mode` | Enum | `0` <br><small>(Choices: 0: `FFT`, 1: `IIR`)</small> |
+| **loudness** | `fft` | Enum | `4` <br><small>(Choices: 0: `256`, 1: `512`, 2: `1024`, 3: `2048`, 4: `4096`, 5: `8192`, 6: `16384`)</small> |
+| **loudness** | `std` | Enum | `4` <br><small>(Choices: 0: `Flat`, 1: `ISO226-2003`, 2: `Fletcher-Munson`, 3: `Robinson-Dadson`, 4: `ISO226-2023`)</small> |
+| **loudness** | `volume` | Double | `0` |
+| **loudness** | `clipping` | Bool | `false` |
+| **loudness** | `clippingRange` | Double | `6` |
+| **loudness** | `iirApproximation` | Enum | `2` <br><small>(Choices: 0: `Fastest`, 1: `Low`, 2: `Normal`, 3: `High`, 4: `Best`)</small> |
+| **maximizer** | `bypass` | Bool | `false` |
+| **maximizer** | `inputGain` | Double | `0` |
+| **maximizer** | `outputGain` | Double | `0` |
+| **maximizer** | `release` | Double | `25` |
+| **maximizer** | `threshold` | Double | `0` |
+| **midside_equalizer** | `bypass` | Bool | `false` |
+| **midside_equalizer** | `inputGain` | Double | `0` |
+| **midside_equalizer** | `outputGain` | Double | `0` |
+| **midside_equalizer** | `numBands` | Int | `32` |
+| **midside_equalizer** | `mode` | Enum | `0` <br><small>(Choices: 0: `IIR`, 1: `FIR`, 2: `FFT`, 3: `SPM`)</small> |
+| **midside_equalizer** | `splitChannels` | Bool | `false` |
+| **midside_equalizer** | `balance` | Double | `0` |
+| **midside_equalizer** | `pitchMid` | Double | `0` |
+| **midside_equalizer** | `pitchSide` | Double | `0` |
+| **midside_equalizer** | `viewMidChannel` | Bool | `true` |
+| **midside_equalizer** | `decramp` | Enum | `0` <br><small>(Choices: 0: `Off`, 1: `x2`, 2: `x3`, 3: `x4`, 4: `x6`, 5: `x8`)</small> |
+| **multiband_compressor** | `bypass` | Bool | `false` |
+| **multiband_compressor** | `inputGain` | Double | `0` |
+| **multiband_compressor** | `outputGain` | Double | `0` |
+| **multiband_compressor** | `dry` | Double | `-80.01` |
+| **multiband_compressor** | `wet` | Double | `0` |
+| **multiband_compressor** | `viewSidechain` | Bool | `false` |
+| **multiband_compressor** | `externalSidechainEnabled` | Bool | `false` |
+| **multiband_compressor** | `stereoSplit` | Bool | `false` |
+| **multiband_compressor** | `compressorMode` | Enum | `1` <br><small>(Choices: 0: `Classic`, 1: `Modern`, 2: `Linear Phase`)</small> |
+| **multiband_compressor** | `envelopeBoost` | Enum | `0` <br><small>(Choices: 0: `None`, 1: `Pink BT`, 2: `Pink MT`, 3: `Brown BT`, 4: `Brown MT`)</small> |
+| **multiband_compressor** | `inputToSidechain` | Double | `-80.01` |
+| **multiband_compressor** | `inputToLink` | Double | `-80.01` |
+| **multiband_compressor** | `sidechainToInput` | Double | `-80.01` |
+| **multiband_compressor** | `sidechainToLink` | Double | `-80.01` |
+| **multiband_compressor** | `linkToSidechain` | Double | `-80.01` |
+| **multiband_compressor** | `linkToInput` | Double | `-80.01` |
+| **multiband_compressor** | `band1Enable` | Bool | `true` |
+| **multiband_compressor** | `band2Enable` | Bool | `true` |
+| **multiband_compressor** | `band3Enable` | Bool | `true` |
+| **multiband_compressor** | `band4Enable` | Bool | `false` |
+| **multiband_compressor** | `band5Enable` | Bool | `false` |
+| **multiband_compressor** | `band6Enable` | Bool | `false` |
+| **multiband_compressor** | `band7Enable` | Bool | `false` |
+| **multiband_compressor** | `band1SplitFrequency` | Double | `500` |
+| **multiband_compressor** | `band2SplitFrequency` | Double | `1000` |
+| **multiband_compressor** | `band3SplitFrequency` | Double | `2000` |
+| **multiband_compressor** | `band4SplitFrequency` | Double | `4000` |
+| **multiband_compressor** | `band5SplitFrequency` | Double | `8000` |
+| **multiband_compressor** | `band6SplitFrequency` | Double | `12000` |
+| **multiband_compressor** | `band7SplitFrequency` | Double | `16000` |
+| **multiband_compressor** | `sidechainInputDevice` | String | `""` |
+| **multiband_compressor** | `band0SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_compressor** | `band1SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_compressor** | `band2SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_compressor** | `band3SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_compressor** | `band4SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_compressor** | `band5SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_compressor** | `band6SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_compressor** | `band7SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_compressor** | `band0SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_compressor** | `band1SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_compressor** | `band2SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_compressor** | `band3SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_compressor** | `band4SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_compressor** | `band5SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_compressor** | `band6SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_compressor** | `band7SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_compressor** | `band0SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band1SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band2SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band3SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band4SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band5SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band6SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band7SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band0StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band1StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band2StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band3StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band4StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band5StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band6StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band7StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_compressor** | `band0SidechainLookahead` | Double | `0` |
+| **multiband_compressor** | `band1SidechainLookahead` | Double | `0` |
+| **multiband_compressor** | `band2SidechainLookahead` | Double | `0` |
+| **multiband_compressor** | `band3SidechainLookahead` | Double | `0` |
+| **multiband_compressor** | `band4SidechainLookahead` | Double | `0` |
+| **multiband_compressor** | `band5SidechainLookahead` | Double | `0` |
+| **multiband_compressor** | `band6SidechainLookahead` | Double | `0` |
+| **multiband_compressor** | `band7SidechainLookahead` | Double | `0` |
+| **multiband_compressor** | `band0SidechainReactivity` | Double | `10` |
+| **multiband_compressor** | `band1SidechainReactivity` | Double | `10` |
+| **multiband_compressor** | `band2SidechainReactivity` | Double | `10` |
+| **multiband_compressor** | `band3SidechainReactivity` | Double | `10` |
+| **multiband_compressor** | `band4SidechainReactivity` | Double | `10` |
+| **multiband_compressor** | `band5SidechainReactivity` | Double | `10` |
+| **multiband_compressor** | `band6SidechainReactivity` | Double | `10` |
+| **multiband_compressor** | `band7SidechainReactivity` | Double | `10` |
+| **multiband_compressor** | `band0SidechainPreamp` | Double | `0` |
+| **multiband_compressor** | `band1SidechainPreamp` | Double | `0` |
+| **multiband_compressor** | `band2SidechainPreamp` | Double | `0` |
+| **multiband_compressor** | `band3SidechainPreamp` | Double | `0` |
+| **multiband_compressor** | `band4SidechainPreamp` | Double | `0` |
+| **multiband_compressor** | `band5SidechainPreamp` | Double | `0` |
+| **multiband_compressor** | `band6SidechainPreamp` | Double | `0` |
+| **multiband_compressor** | `band7SidechainPreamp` | Double | `0` |
+| **multiband_compressor** | `band0SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band1SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band2SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band3SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band4SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band5SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band6SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band7SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band0SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band1SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band2SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band3SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band4SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band5SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band6SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band7SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_compressor** | `band0SidechainLowcutFrequency` | Double | `10` |
+| **multiband_compressor** | `band1SidechainLowcutFrequency` | Double | `500` |
+| **multiband_compressor** | `band2SidechainLowcutFrequency` | Double | `1000` |
+| **multiband_compressor** | `band3SidechainLowcutFrequency` | Double | `2000` |
+| **multiband_compressor** | `band4SidechainLowcutFrequency` | Double | `4000` |
+| **multiband_compressor** | `band5SidechainLowcutFrequency` | Double | `8000` |
+| **multiband_compressor** | `band6SidechainLowcutFrequency` | Double | `12000` |
+| **multiband_compressor** | `band7SidechainLowcutFrequency` | Double | `16000` |
+| **multiband_compressor** | `band0SidechainHighcutFrequency` | Double | `500` |
+| **multiband_compressor** | `band1SidechainHighcutFrequency` | Double | `1000` |
+| **multiband_compressor** | `band2SidechainHighcutFrequency` | Double | `2000` |
+| **multiband_compressor** | `band3SidechainHighcutFrequency` | Double | `4000` |
+| **multiband_compressor** | `band4SidechainHighcutFrequency` | Double | `8000` |
+| **multiband_compressor** | `band5SidechainHighcutFrequency` | Double | `12000` |
+| **multiband_compressor** | `band6SidechainHighcutFrequency` | Double | `16000` |
+| **multiband_compressor** | `band7SidechainHighcutFrequency` | Double | `20000` |
+| **multiband_compressor** | `band0CompressionMode` | Enum | `0` <br><small>(Choices: 0: `Downward`, 1: `Upward`, 2: `Boosting`)</small> |
+| **multiband_compressor** | `band1CompressionMode` | Enum | `0` <br><small>(Choices: 0: `Downward`, 1: `Upward`, 2: `Boosting`)</small> |
+| **multiband_compressor** | `band2CompressionMode` | Enum | `0` <br><small>(Choices: 0: `Downward`, 1: `Upward`, 2: `Boosting`)</small> |
+| **multiband_compressor** | `band3CompressionMode` | Enum | `0` <br><small>(Choices: 0: `Downward`, 1: `Upward`, 2: `Boosting`)</small> |
+| **multiband_compressor** | `band4CompressionMode` | Enum | `0` <br><small>(Choices: 0: `Downward`, 1: `Upward`, 2: `Boosting`)</small> |
+| **multiband_compressor** | `band5CompressionMode` | Enum | `0` <br><small>(Choices: 0: `Downward`, 1: `Upward`, 2: `Boosting`)</small> |
+| **multiband_compressor** | `band6CompressionMode` | Enum | `0` <br><small>(Choices: 0: `Downward`, 1: `Upward`, 2: `Boosting`)</small> |
+| **multiband_compressor** | `band7CompressionMode` | Enum | `0` <br><small>(Choices: 0: `Downward`, 1: `Upward`, 2: `Boosting`)</small> |
+| **multiband_compressor** | `band0CompressorEnable` | Bool | `true` |
+| **multiband_compressor** | `band1CompressorEnable` | Bool | `true` |
+| **multiband_compressor** | `band2CompressorEnable` | Bool | `true` |
+| **multiband_compressor** | `band3CompressorEnable` | Bool | `true` |
+| **multiband_compressor** | `band4CompressorEnable` | Bool | `true` |
+| **multiband_compressor** | `band5CompressorEnable` | Bool | `true` |
+| **multiband_compressor** | `band6CompressorEnable` | Bool | `true` |
+| **multiband_compressor** | `band7CompressorEnable` | Bool | `true` |
+| **multiband_compressor** | `band0Solo` | Bool | `false` |
+| **multiband_compressor** | `band1Solo` | Bool | `false` |
+| **multiband_compressor** | `band2Solo` | Bool | `false` |
+| **multiband_compressor** | `band3Solo` | Bool | `false` |
+| **multiband_compressor** | `band4Solo` | Bool | `false` |
+| **multiband_compressor** | `band5Solo` | Bool | `false` |
+| **multiband_compressor** | `band6Solo` | Bool | `false` |
+| **multiband_compressor** | `band7Solo` | Bool | `false` |
+| **multiband_compressor** | `band0Mute` | Bool | `false` |
+| **multiband_compressor** | `band1Mute` | Bool | `false` |
+| **multiband_compressor** | `band2Mute` | Bool | `false` |
+| **multiband_compressor** | `band3Mute` | Bool | `false` |
+| **multiband_compressor** | `band4Mute` | Bool | `false` |
+| **multiband_compressor** | `band5Mute` | Bool | `false` |
+| **multiband_compressor** | `band6Mute` | Bool | `false` |
+| **multiband_compressor** | `band7Mute` | Bool | `false` |
+| **multiband_compressor** | `band0AttackThreshold` | Double | `-12` |
+| **multiband_compressor** | `band1AttackThreshold` | Double | `-12` |
+| **multiband_compressor** | `band2AttackThreshold` | Double | `-12` |
+| **multiband_compressor** | `band3AttackThreshold` | Double | `-12` |
+| **multiband_compressor** | `band4AttackThreshold` | Double | `-12` |
+| **multiband_compressor** | `band5AttackThreshold` | Double | `-12` |
+| **multiband_compressor** | `band6AttackThreshold` | Double | `-12` |
+| **multiband_compressor** | `band7AttackThreshold` | Double | `-12` |
+| **multiband_compressor** | `band0AttackTime` | Double | `20` |
+| **multiband_compressor** | `band1AttackTime` | Double | `20` |
+| **multiband_compressor** | `band2AttackTime` | Double | `20` |
+| **multiband_compressor** | `band3AttackTime` | Double | `20` |
+| **multiband_compressor** | `band4AttackTime` | Double | `20` |
+| **multiband_compressor** | `band5AttackTime` | Double | `20` |
+| **multiband_compressor** | `band6AttackTime` | Double | `20` |
+| **multiband_compressor** | `band7AttackTime` | Double | `20` |
+| **multiband_compressor** | `band0ReleaseThreshold` | Double | `-80.01` |
+| **multiband_compressor** | `band1ReleaseThreshold` | Double | `-80.01` |
+| **multiband_compressor** | `band2ReleaseThreshold` | Double | `-80.01` |
+| **multiband_compressor** | `band3ReleaseThreshold` | Double | `-80.01` |
+| **multiband_compressor** | `band4ReleaseThreshold` | Double | `-80.01` |
+| **multiband_compressor** | `band5ReleaseThreshold` | Double | `-80.01` |
+| **multiband_compressor** | `band6ReleaseThreshold` | Double | `-80.01` |
+| **multiband_compressor** | `band7ReleaseThreshold` | Double | `-80.01` |
+| **multiband_compressor** | `band0ReleaseTime` | Double | `100` |
+| **multiband_compressor** | `band1ReleaseTime` | Double | `100` |
+| **multiband_compressor** | `band2ReleaseTime` | Double | `100` |
+| **multiband_compressor** | `band3ReleaseTime` | Double | `100` |
+| **multiband_compressor** | `band4ReleaseTime` | Double | `100` |
+| **multiband_compressor** | `band5ReleaseTime` | Double | `100` |
+| **multiband_compressor** | `band6ReleaseTime` | Double | `100` |
+| **multiband_compressor** | `band7ReleaseTime` | Double | `100` |
+| **multiband_compressor** | `band0Ratio` | Double | `1` |
+| **multiband_compressor** | `band1Ratio` | Double | `1` |
+| **multiband_compressor** | `band2Ratio` | Double | `1` |
+| **multiband_compressor** | `band3Ratio` | Double | `1` |
+| **multiband_compressor** | `band4Ratio` | Double | `1` |
+| **multiband_compressor** | `band5Ratio` | Double | `1` |
+| **multiband_compressor** | `band6Ratio` | Double | `1` |
+| **multiband_compressor** | `band7Ratio` | Double | `1` |
+| **multiband_compressor** | `band0Knee` | Double | `-6` |
+| **multiband_compressor** | `band1Knee` | Double | `-6` |
+| **multiband_compressor** | `band2Knee` | Double | `-6` |
+| **multiband_compressor** | `band3Knee` | Double | `-6` |
+| **multiband_compressor** | `band4Knee` | Double | `-6` |
+| **multiband_compressor** | `band5Knee` | Double | `-6` |
+| **multiband_compressor** | `band6Knee` | Double | `-6` |
+| **multiband_compressor** | `band7Knee` | Double | `-6` |
+| **multiband_compressor** | `band0BoostThreshold` | Double | `-72` |
+| **multiband_compressor** | `band1BoostThreshold` | Double | `-72` |
+| **multiband_compressor** | `band2BoostThreshold` | Double | `-72` |
+| **multiband_compressor** | `band3BoostThreshold` | Double | `-72` |
+| **multiband_compressor** | `band4BoostThreshold` | Double | `-72` |
+| **multiband_compressor** | `band5BoostThreshold` | Double | `-72` |
+| **multiband_compressor** | `band6BoostThreshold` | Double | `-72` |
+| **multiband_compressor** | `band7BoostThreshold` | Double | `-72` |
+| **multiband_compressor** | `band0BoostAmount` | Double | `6` |
+| **multiband_compressor** | `band1BoostAmount` | Double | `6` |
+| **multiband_compressor** | `band2BoostAmount` | Double | `6` |
+| **multiband_compressor** | `band3BoostAmount` | Double | `6` |
+| **multiband_compressor** | `band4BoostAmount` | Double | `6` |
+| **multiband_compressor** | `band5BoostAmount` | Double | `6` |
+| **multiband_compressor** | `band6BoostAmount` | Double | `6` |
+| **multiband_compressor** | `band7BoostAmount` | Double | `6` |
+| **multiband_compressor** | `band0Makeup` | Double | `0` |
+| **multiband_compressor** | `band1Makeup` | Double | `0` |
+| **multiband_compressor** | `band2Makeup` | Double | `0` |
+| **multiband_compressor** | `band3Makeup` | Double | `0` |
+| **multiband_compressor** | `band4Makeup` | Double | `0` |
+| **multiband_compressor** | `band5Makeup` | Double | `0` |
+| **multiband_compressor** | `band6Makeup` | Double | `0` |
+| **multiband_compressor** | `band7Makeup` | Double | `0` |
+| **multiband_gate** | `bypass` | Bool | `false` |
+| **multiband_gate** | `inputGain` | Double | `0` |
+| **multiband_gate** | `outputGain` | Double | `0` |
+| **multiband_gate** | `dry` | Double | `-80.01` |
+| **multiband_gate** | `wet` | Double | `0` |
+| **multiband_gate** | `viewSidechain` | Bool | `false` |
+| **multiband_gate** | `externalSidechainEnabled` | Bool | `false` |
+| **multiband_gate** | `stereoSplit` | Bool | `false` |
+| **multiband_gate** | `gateMode` | Enum | `1` <br><small>(Choices: 0: `Classic`, 1: `Modern`, 2: `Linear Phase`)</small> |
+| **multiband_gate** | `envelopeBoost` | Enum | `0` <br><small>(Choices: 0: `None`, 1: `Pink BT`, 2: `Pink MT`, 3: `Brown BT`, 4: `Brown MT`)</small> |
+| **multiband_gate** | `inputToSidechain` | Double | `-80.01` |
+| **multiband_gate** | `inputToLink` | Double | `-80.01` |
+| **multiband_gate** | `sidechainToInput` | Double | `-80.01` |
+| **multiband_gate** | `sidechainToLink` | Double | `-80.01` |
+| **multiband_gate** | `linkToSidechain` | Double | `-80.01` |
+| **multiband_gate** | `linkToInput` | Double | `-80.01` |
+| **multiband_gate** | `band1Enable` | Bool | `true` |
+| **multiband_gate** | `band2Enable` | Bool | `true` |
+| **multiband_gate** | `band3Enable` | Bool | `true` |
+| **multiband_gate** | `band4Enable` | Bool | `false` |
+| **multiband_gate** | `band5Enable` | Bool | `false` |
+| **multiband_gate** | `band6Enable` | Bool | `false` |
+| **multiband_gate** | `band7Enable` | Bool | `false` |
+| **multiband_gate** | `band1SplitFrequency` | Double | `500` |
+| **multiband_gate** | `band2SplitFrequency` | Double | `1000` |
+| **multiband_gate** | `band3SplitFrequency` | Double | `2000` |
+| **multiband_gate** | `band4SplitFrequency` | Double | `4000` |
+| **multiband_gate** | `band5SplitFrequency` | Double | `8000` |
+| **multiband_gate** | `band6SplitFrequency` | Double | `12000` |
+| **multiband_gate** | `band7SplitFrequency` | Double | `16000` |
+| **multiband_gate** | `sidechainInputDevice` | String | `""` |
+| **multiband_gate** | `band0SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_gate** | `band1SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_gate** | `band2SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_gate** | `band3SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_gate** | `band4SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_gate** | `band5SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_gate** | `band6SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_gate** | `band7SidechainType` | Enum | `0` <br><small>(Choices: 0: `Internal`, 1: `External`, 2: `Link`)</small> |
+| **multiband_gate** | `band0SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_gate** | `band1SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_gate** | `band2SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_gate** | `band3SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_gate** | `band4SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_gate** | `band5SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_gate** | `band6SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_gate** | `band7SidechainMode` | Enum | `1` <br><small>(Choices: 0: `Peak`, 1: `RMS`, 2: `LPF`, 3: `SMA`)</small> |
+| **multiband_gate** | `band0SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band1SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band2SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band3SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band4SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band5SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band6SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band7SidechainSource` | Enum | `0` <br><small>(Choices: 0: `Middle`, 1: `Side`, 2: `Left`, 3: `Right`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band0StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band1StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band2StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band3StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band4StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band5StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band6StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band7StereoSplitSource` | Enum | `0` <br><small>(Choices: 0: `Left/Right`, 1: `Right/Left`, 2: `Mid/Side`, 3: `Side/Mid`, 4: `Min`, 5: `Max`)</small> |
+| **multiband_gate** | `band0SidechainLookahead` | Double | `0` |
+| **multiband_gate** | `band1SidechainLookahead` | Double | `0` |
+| **multiband_gate** | `band2SidechainLookahead` | Double | `0` |
+| **multiband_gate** | `band3SidechainLookahead` | Double | `0` |
+| **multiband_gate** | `band4SidechainLookahead` | Double | `0` |
+| **multiband_gate** | `band5SidechainLookahead` | Double | `0` |
+| **multiband_gate** | `band6SidechainLookahead` | Double | `0` |
+| **multiband_gate** | `band7SidechainLookahead` | Double | `0` |
+| **multiband_gate** | `band0SidechainReactivity` | Double | `10` |
+| **multiband_gate** | `band1SidechainReactivity` | Double | `10` |
+| **multiband_gate** | `band2SidechainReactivity` | Double | `10` |
+| **multiband_gate** | `band3SidechainReactivity` | Double | `10` |
+| **multiband_gate** | `band4SidechainReactivity` | Double | `10` |
+| **multiband_gate** | `band5SidechainReactivity` | Double | `10` |
+| **multiband_gate** | `band6SidechainReactivity` | Double | `10` |
+| **multiband_gate** | `band7SidechainReactivity` | Double | `10` |
+| **multiband_gate** | `band0SidechainPreamp` | Double | `0` |
+| **multiband_gate** | `band1SidechainPreamp` | Double | `0` |
+| **multiband_gate** | `band2SidechainPreamp` | Double | `0` |
+| **multiband_gate** | `band3SidechainPreamp` | Double | `0` |
+| **multiband_gate** | `band4SidechainPreamp` | Double | `0` |
+| **multiband_gate** | `band5SidechainPreamp` | Double | `0` |
+| **multiband_gate** | `band6SidechainPreamp` | Double | `0` |
+| **multiband_gate** | `band7SidechainPreamp` | Double | `0` |
+| **multiband_gate** | `band0SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_gate** | `band1SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_gate** | `band2SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_gate** | `band3SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_gate** | `band4SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_gate** | `band5SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_gate** | `band6SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_gate** | `band7SidechainCustomLowcutFilter` | Bool | `false` |
+| **multiband_gate** | `band0SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_gate** | `band1SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_gate** | `band2SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_gate** | `band3SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_gate** | `band4SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_gate** | `band5SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_gate** | `band6SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_gate** | `band7SidechainCustomHighcutFilter` | Bool | `false` |
+| **multiband_gate** | `band0SidechainLowcutFrequency` | Double | `10` |
+| **multiband_gate** | `band1SidechainLowcutFrequency` | Double | `500` |
+| **multiband_gate** | `band2SidechainLowcutFrequency` | Double | `1000` |
+| **multiband_gate** | `band3SidechainLowcutFrequency` | Double | `2000` |
+| **multiband_gate** | `band4SidechainLowcutFrequency` | Double | `4000` |
+| **multiband_gate** | `band5SidechainLowcutFrequency` | Double | `8000` |
+| **multiband_gate** | `band6SidechainLowcutFrequency` | Double | `12000` |
+| **multiband_gate** | `band7SidechainLowcutFrequency` | Double | `16000` |
+| **multiband_gate** | `band0SidechainHighcutFrequency` | Double | `500` |
+| **multiband_gate** | `band1SidechainHighcutFrequency` | Double | `1000` |
+| **multiband_gate** | `band2SidechainHighcutFrequency` | Double | `2000` |
+| **multiband_gate** | `band3SidechainHighcutFrequency` | Double | `4000` |
+| **multiband_gate** | `band4SidechainHighcutFrequency` | Double | `8000` |
+| **multiband_gate** | `band5SidechainHighcutFrequency` | Double | `12000` |
+| **multiband_gate** | `band6SidechainHighcutFrequency` | Double | `16000` |
+| **multiband_gate** | `band7SidechainHighcutFrequency` | Double | `20000` |
+| **multiband_gate** | `band0GateEnable` | Bool | `true` |
+| **multiband_gate** | `band1GateEnable` | Bool | `true` |
+| **multiband_gate** | `band2GateEnable` | Bool | `true` |
+| **multiband_gate** | `band3GateEnable` | Bool | `true` |
+| **multiband_gate** | `band4GateEnable` | Bool | `true` |
+| **multiband_gate** | `band5GateEnable` | Bool | `true` |
+| **multiband_gate** | `band6GateEnable` | Bool | `true` |
+| **multiband_gate** | `band7GateEnable` | Bool | `true` |
+| **multiband_gate** | `band0Solo` | Bool | `false` |
+| **multiband_gate** | `band1Solo` | Bool | `false` |
+| **multiband_gate** | `band2Solo` | Bool | `false` |
+| **multiband_gate** | `band3Solo` | Bool | `false` |
+| **multiband_gate** | `band4Solo` | Bool | `false` |
+| **multiband_gate** | `band5Solo` | Bool | `false` |
+| **multiband_gate** | `band6Solo` | Bool | `false` |
+| **multiband_gate** | `band7Solo` | Bool | `false` |
+| **multiband_gate** | `band0Mute` | Bool | `false` |
+| **multiband_gate** | `band1Mute` | Bool | `false` |
+| **multiband_gate** | `band2Mute` | Bool | `false` |
+| **multiband_gate** | `band3Mute` | Bool | `false` |
+| **multiband_gate** | `band4Mute` | Bool | `false` |
+| **multiband_gate** | `band5Mute` | Bool | `false` |
+| **multiband_gate** | `band6Mute` | Bool | `false` |
+| **multiband_gate** | `band7Mute` | Bool | `false` |
+| **multiband_gate** | `band0AttackTime` | Double | `20` |
+| **multiband_gate** | `band1AttackTime` | Double | `20` |
+| **multiband_gate** | `band2AttackTime` | Double | `20` |
+| **multiband_gate** | `band3AttackTime` | Double | `20` |
+| **multiband_gate** | `band4AttackTime` | Double | `20` |
+| **multiband_gate** | `band5AttackTime` | Double | `20` |
+| **multiband_gate** | `band6AttackTime` | Double | `20` |
+| **multiband_gate** | `band7AttackTime` | Double | `20` |
+| **multiband_gate** | `band0ReleaseTime` | Double | `100` |
+| **multiband_gate** | `band1ReleaseTime` | Double | `100` |
+| **multiband_gate** | `band2ReleaseTime` | Double | `100` |
+| **multiband_gate** | `band3ReleaseTime` | Double | `100` |
+| **multiband_gate** | `band4ReleaseTime` | Double | `100` |
+| **multiband_gate** | `band5ReleaseTime` | Double | `100` |
+| **multiband_gate** | `band6ReleaseTime` | Double | `100` |
+| **multiband_gate** | `band7ReleaseTime` | Double | `100` |
+| **multiband_gate** | `band0Hysteresis` | Bool | `false` |
+| **multiband_gate** | `band1Hysteresis` | Bool | `false` |
+| **multiband_gate** | `band2Hysteresis` | Bool | `false` |
+| **multiband_gate** | `band3Hysteresis` | Bool | `false` |
+| **multiband_gate** | `band4Hysteresis` | Bool | `false` |
+| **multiband_gate** | `band5Hysteresis` | Bool | `false` |
+| **multiband_gate** | `band6Hysteresis` | Bool | `false` |
+| **multiband_gate** | `band7Hysteresis` | Bool | `false` |
+| **multiband_gate** | `band0HysteresisThreshold` | Double | `-12` |
+| **multiband_gate** | `band1HysteresisThreshold` | Double | `-12` |
+| **multiband_gate** | `band2HysteresisThreshold` | Double | `-12` |
+| **multiband_gate** | `band3HysteresisThreshold` | Double | `-12` |
+| **multiband_gate** | `band4HysteresisThreshold` | Double | `-12` |
+| **multiband_gate** | `band5HysteresisThreshold` | Double | `-12` |
+| **multiband_gate** | `band6HysteresisThreshold` | Double | `-12` |
+| **multiband_gate** | `band7HysteresisThreshold` | Double | `-12` |
+| **multiband_gate** | `band0HysteresisZone` | Double | `-6` |
+| **multiband_gate** | `band1HysteresisZone` | Double | `-6` |
+| **multiband_gate** | `band2HysteresisZone` | Double | `-6` |
+| **multiband_gate** | `band3HysteresisZone` | Double | `-6` |
+| **multiband_gate** | `band4HysteresisZone` | Double | `-6` |
+| **multiband_gate** | `band5HysteresisZone` | Double | `-6` |
+| **multiband_gate** | `band6HysteresisZone` | Double | `-6` |
+| **multiband_gate** | `band7HysteresisZone` | Double | `-6` |
+| **multiband_gate** | `band0CurveThreshold` | Double | `-24` |
+| **multiband_gate** | `band1CurveThreshold` | Double | `-24` |
+| **multiband_gate** | `band2CurveThreshold` | Double | `-24` |
+| **multiband_gate** | `band3CurveThreshold` | Double | `-24` |
+| **multiband_gate** | `band4CurveThreshold` | Double | `-24` |
+| **multiband_gate** | `band5CurveThreshold` | Double | `-24` |
+| **multiband_gate** | `band6CurveThreshold` | Double | `-24` |
+| **multiband_gate** | `band7CurveThreshold` | Double | `-24` |
+| **multiband_gate** | `band0CurveZone` | Double | `-6` |
+| **multiband_gate** | `band1CurveZone` | Double | `-6` |
+| **multiband_gate** | `band2CurveZone` | Double | `-6` |
+| **multiband_gate** | `band3CurveZone` | Double | `-6` |
+| **multiband_gate** | `band4CurveZone` | Double | `-6` |
+| **multiband_gate** | `band5CurveZone` | Double | `-6` |
+| **multiband_gate** | `band6CurveZone` | Double | `-6` |
+| **multiband_gate** | `band7CurveZone` | Double | `-6` |
+| **multiband_gate** | `band0Reduction` | Double | `-24` |
+| **multiband_gate** | `band1Reduction` | Double | `-24` |
+| **multiband_gate** | `band2Reduction` | Double | `-24` |
+| **multiband_gate** | `band3Reduction` | Double | `-24` |
+| **multiband_gate** | `band4Reduction` | Double | `-24` |
+| **multiband_gate** | `band5Reduction` | Double | `-24` |
+| **multiband_gate** | `band6Reduction` | Double | `-24` |
+| **multiband_gate** | `band7Reduction` | Double | `-24` |
+| **multiband_gate** | `band0Makeup` | Double | `0` |
+| **multiband_gate** | `band1Makeup` | Double | `0` |
+| **multiband_gate** | `band2Makeup` | Double | `0` |
+| **multiband_gate** | `band3Makeup` | Double | `0` |
+| **multiband_gate** | `band4Makeup` | Double | `0` |
+| **multiband_gate** | `band5Makeup` | Double | `0` |
+| **multiband_gate** | `band6Makeup` | Double | `0` |
+| **multiband_gate** | `band7Makeup` | Double | `0` |
+| **pitch** | `bypass` | Bool | `false` |
+| **pitch** | `inputGain` | Double | `0` |
+| **pitch** | `outputGain` | Double | `0` |
+| **pitch** | `dry` | Double | `-100` |
+| **pitch** | `wet` | Double | `0` |
+| **pitch** | `cents` | Double | `0.0` |
+| **pitch** | `semitones` | Double | `0.0` |
+| **pitch** | `octaves` | Double | `0.0` |
+| **pitch** | `quickSeek` | Bool | `false` |
+| **pitch** | `antiAlias` | Bool | `false` |
+| **pitch** | `sequenceLength` | Int | `40` |
+| **pitch** | `seekWindow` | Int | `15` |
+| **pitch** | `overlapLength` | Int | `8` |
+| **pitch** | `tempoDifference` | Double | `0` |
+| **pitch** | `rateDifference` | Double | `0` |
+| **reverb** | `bypass` | Bool | `false` |
+| **reverb** | `inputGain` | Double | `0` |
+| **reverb** | `outputGain` | Double | `0` |
+| **reverb** | `roomSize` | Enum | `2` <br><small>(Choices: 0: `Small`, 1: `Medium`, 2: `Large`, 3: `Tunnel-like`, 4: `Large/smooth`, 5: `Experimental`)</small> |
+| **reverb** | `decayTime` | Double | `1.5` |
+| **reverb** | `hfDamp` | Double | `5000` |
+| **reverb** | `diffusion` | Double | `0.5` |
+| **reverb** | `amount` | Double | `-12` |
+| **reverb** | `dry` | Double | `0` |
+| **reverb** | `predelay` | Double | `0` |
+| **reverb** | `bassCut` | Double | `300` |
+| **reverb** | `trebleCut` | Double | `5000` |
+| **rnnoise** | `bypass` | Bool | `false` |
+| **rnnoise** | `inputGain` | Double | `0` |
+| **rnnoise** | `outputGain` | Double | `0` |
+| **rnnoise** | `modelName` | String | `""` |
+| **rnnoise** | `useStandardModel` | Bool | `true` |
+| **rnnoise** | `enableVad` | Bool | `false` |
+| **rnnoise** | `vadThres` | Double | `50` |
+| **rnnoise** | `wet` | Double | `0.0` |
+| **rnnoise** | `release` | Double | `20.0` |
+| **spectrum** | `state` | Bool | `true` |
+| **spectrum** | `dynamicYScale` | Bool | `true` |
+| **spectrum** | `autoRangeMinimumSpan` | Double | `30` |
+| **spectrum** | `logarithmicHorizontalAxis` | Bool | `true` |
+| **spectrum** | `spectrumShape` | Enum | `0` <br><small>(Choices: 0: `Bars`, 1: `Lines`, 2: `Dots`, 3: `Area`)</small> |
+| **spectrum** | `nPoints` | Int | `100` |
+| **spectrum** | `height` | Int | `140` |
+| **spectrum** | `minimumFrequency` | Int | `20` |
+| **spectrum** | `maximumFrequency` | Int | `20000` |
+| **spectrum** | `avsyncDelay` | Int | `0` |
+| **spectrum** | `spectrumFpsCap` | Int | `60` |
+| **spectrum** | `fftSize` | Enum | `3` <br><small>(Choices: 0: `s1024`, 1: `s2048`, 2: `s4096`, 3: `s8192`, 4: `s16384`)</small> |
+| **spectrum** | `zeroPadding` | Enum | `0` <br><small>(Choices: 0: `x1`, 1: `x2`, 2: `x4`, 3: `x8`)</small> |
+| **spectrum** | `windowFunction` | Enum | `1` <br><small>(Choices: 0: `rectangular`, 1: `hann`, 2: `hamming`, 3: `blackman`, 4: `blackmanHarris`, 5: `flatTop`)</small> |
+| **spectrum** | `attackTime` | Int | `0` |
+| **spectrum** | `decayTime` | Int | `5` |
+| **spectrum** | `minimumLevel` | Double | `-90` |
+| **spectrum** | `maximumLevel` | Double | `0` |
+| **spectrum** | `slope` | Double | `0` |
+| **speex** | `bypass` | Bool | `false` |
+| **speex** | `inputGain` | Double | `0` |
+| **speex** | `outputGain` | Double | `0` |
+| **speex** | `enableDenoise` | Bool | `true` |
+| **speex** | `noiseSuppression` | Int | `-70` |
+| **speex** | `enableAgc` | Bool | `false` |
+| **speex** | `enableVad` | Bool | `false` |
+| **speex** | `vadProbabilityStart` | Int | `95` |
+| **speex** | `vadProbabilityContinue` | Int | `90` |
+| **speex** | `enableDereverb` | Bool | `false` |
+| **stereo_tools** | `bypass` | Bool | `false` |
+| **stereo_tools** | `inputGain` | Double | `0` |
+| **stereo_tools** | `outputGain` | Double | `0` |
+| **stereo_tools** | `balanceIn` | Double | `0` |
+| **stereo_tools** | `balanceOut` | Double | `0` |
+| **stereo_tools** | `softclip` | Bool | `false` |
+| **stereo_tools** | `mutel` | Bool | `false` |
+| **stereo_tools** | `muter` | Bool | `false` |
+| **stereo_tools** | `phasel` | Bool | `false` |
+| **stereo_tools** | `phaser` | Bool | `false` |
+| **stereo_tools** | `mode` | Enum | `0` <br><small>(Choices: 0: `LR > LR (Stereo Default)`, 1: `LR > MS (Stereo to Mid-Side)`, 2: `MS > LR (Mid-Side to Stereo)`, 3: `LR > LL (Mono Left Channel)`, 4: `LR > RR (Mono Right Channel)`, 5: `LR > L+R (Mono Sum L+R)`, 6: `LR > RL (Stereo Flip Channels)`)</small> |
+| **stereo_tools** | `slev` | Double | `0` |
+| **stereo_tools** | `sbal` | Double | `0` |
+| **stereo_tools** | `mlev` | Double | `0` |
+| **stereo_tools** | `mpan` | Double | `0` |
+| **stereo_tools** | `stereoBase` | Double | `0` |
+| **stereo_tools** | `delay` | Double | `0` |
+| **stereo_tools** | `scLevel` | Double | `1` |
+| **stereo_tools** | `stereoPhase` | Double | `0` |
+| **stereo_tools** | `dry` | Double | `-100` |
+| **stereo_tools** | `wet` | Double | `0` |
+| **voice_suppressor** | `bypass` | Bool | `false` |
+| **voice_suppressor** | `inputGain` | Double | `0` |
+| **voice_suppressor** | `outputGain` | Double | `0` |
+| **voice_suppressor** | `freqStart` | Double | `20` |
+| **voice_suppressor** | `freqEnd` | Double | `22000` |
+| **voice_suppressor** | `correlation` | Double | `95` |
+| **voice_suppressor** | `phaseDifference` | Double | `20` |
+| **voice_suppressor** | `minKurtosis` | Double | `1` |
+| **voice_suppressor** | `maxInstFreq` | Double | `1` |
+| **voice_suppressor** | `invertedMode` | Bool | `false` |

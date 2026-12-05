@@ -1,18 +1,5 @@
 .pragma library
 
-const fields = {
-    bass_enhancer: [numberField("amount", "Amount"), numberField("harmonics", "Harmonics"), numberField("scope", "Scope", "Hz")],
-    bass_loudness: [numberField("loudness", "Loudness", "dB"), numberField("output", "Output", "dB"), numberField("link", "Link", "dB")],
-    compressor: [numberField("threshold", "Threshold", "dB"), numberField("ratio", "Ratio"), numberField("attack", "Attack", "ms"), numberField("release", "Release", "ms")],
-    crossfeed: [numberField("fcut", "Cutoff", "Hz", true), numberField("feed", "Feed", "dB")],
-    deesser: [numberField("threshold", "Threshold", "dB"), numberField("ratio", "Ratio")],
-    equalizer: [numberField("inputGain", "Input", "dB"), numberField("outputGain", "Output", "dB"), numberField("numBands", "Bands", "", true)],
-    filter: [numberField("frequency", "Frequency", "Hz"), numberField("gain", "Gain", "dB"), numberField("quality", "Quality")],
-    gate: [numberField("curveThreshold", "Threshold", "dB"), numberField("attack", "Attack", "ms"), numberField("release", "Release", "ms")],
-    loudness: [numberField("volume", "Volume", "dB"), boolField("compensate", "Compensate")],
-    rnnoise: [numberField("vadThres", "Voice threshold", "%"), numberField("wet", "Wet", "dB"), numberField("release", "Release", "ms")]
-};
-
 const effectIds = ["autogain", "autotune", "harmonizer", "bass_enhancer", "bass_loudness", "compressor", "convolver", "crossfeed", "crosstalk_canceller", "crusher", "crystalizer", "deepfilternet", "deesser", "delay", "echo_canceller", "equalizer", "midside_equalizer", "exciter", "expander", "filter", "gate", "level_meter", "limiter", "loudness", "maximizer", "multiband_compressor", "multiband_gate", "pitch", "reverb", "rnnoise", "speex", "stereo_tools", "voice_suppressor"];
 
 const effectNames = {
@@ -38,22 +25,114 @@ function searchEffects(catalog, query) {
     return (Array.isArray(catalog) ? catalog : []).filter(id => id.toLowerCase().includes(needle) || pluginName(id).toLowerCase().includes(needle)).sort((left, right) => pluginName(left).localeCompare(pluginName(right))).slice(0, 64);
 }
 
-function numberField(name, label, unit, integral) {
-    return {
-        name: name,
-        label: label,
-        unit: unit || "",
-        type: integral ? "int" : "double"
-    };
+function parsePropertyCatalog(contents) {
+    const catalog = ({});
+    const rows = String(contents || "").split(/\r?\n/);
+    for (const row of rows) {
+        const match = row.match(/^\| \*\*([a-z][a-z0-9_]*)\*\* \| `([A-Za-z][A-Za-z0-9]*)` \| (Bool|Double|Int|Enum|String) \| (.*?) \|$/);
+        if (!match)
+            continue;
+        const id = match[1];
+        const name = match[2];
+        const kind = match[3];
+        const choices = [];
+        if (kind === "Enum") {
+            const choicePattern = /(?:^|, )(\d+): `([^`]+)`/g;
+            const choicesText = (match[4].match(/\(Choices: (.*)\)<\/small>/) || [])[1] || "";
+            let choice;
+            while ((choice = choicePattern.exec(choicesText)) !== null)
+                choices.push({
+                    value: Number(choice[1]),
+                    label: choice[2]
+                });
+        }
+        const label = name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([a-z])([0-9]+)/g, "$1 $2").replace(/^./, letter => letter.toUpperCase()).replace(/\bHpf\b/g, "HPF").replace(/\bLpf\b/g, "LPF").replace(/\bVad\b/g, "VAD").replace(/\bFft\b/g, "FFT").replace(/\bSc\b/g, "Sidechain");
+        if (!catalog[id])
+            catalog[id] = [];
+        catalog[id].push({
+            name: name,
+            label: label,
+            unit: "",
+            type: kind === "Bool" ? "bool" : kind === "Double" ? "double" : kind === "String" ? "string" : kind === "Enum" ? "enum" : "int",
+            choices: choices
+        });
+    }
+    return catalog;
 }
 
-function boolField(name, label) {
-    return {
-        name: name,
-        label: label,
-        unit: "",
-        type: "bool"
-    };
+function equalizerBandFields(band, channel) {
+    if (!Number.isInteger(band) || band < 0 || band > 31 || !["left", "right", "mid", "side"].includes(channel))
+        return [];
+    const prefix = channel + ":band" + band;
+    const choices = labels => labels.map((label, value) => ({
+                    value: value,
+                    label: label
+                }));
+    return [
+        {
+            name: prefix + "Type",
+            label: "Type",
+            unit: "",
+            type: "enum",
+            choices: choices(["Off", "Bell", "Hi-pass", "Hi-shelf", "Lo-pass", "Lo-shelf", "Notch", "Resonance", "Allpass", "Bandpass", "Ladder-pass", "Ladder-rej"])
+        },
+        {
+            name: prefix + "Mode",
+            label: "Mode",
+            unit: "",
+            type: "enum",
+            choices: choices(["RLC (BT)", "RLC (MT)", "BWC (BT)", "BWC (MT)", "LRX (BT)", "LRX (MT)", "APO (DR)"])
+        },
+        {
+            name: prefix + "Slope",
+            label: "Slope",
+            unit: "",
+            type: "enum",
+            choices: choices(["x1", "x2", "x3", "x4"])
+        },
+        {
+            name: prefix + "Solo",
+            label: "Solo",
+            unit: "",
+            type: "bool",
+            choices: []
+        },
+        {
+            name: prefix + "Mute",
+            label: "Mute",
+            unit: "",
+            type: "bool",
+            choices: []
+        },
+        {
+            name: prefix + "Frequency",
+            label: "Frequency",
+            unit: "Hz",
+            type: "double",
+            choices: []
+        },
+        {
+            name: prefix + "Q",
+            label: "Q",
+            unit: "",
+            type: "double",
+            choices: []
+        },
+        {
+            name: prefix + "Width",
+            label: "Width",
+            unit: "",
+            type: "double",
+            choices: []
+        },
+        {
+            name: prefix + "Gain",
+            label: "Gain",
+            unit: "dB",
+            type: "double",
+            choices: []
+        }
+    ];
 }
 
 function pluginName(pluginId) {
@@ -123,20 +202,27 @@ function exclusionsFromConfig(value) {
     return result;
 }
 
-function propertyFields(pluginId) {
-    const specialized = fields[pluginId] || [];
-    const base = [boolField("bypass", "Bypass")];
-    if (pluginId !== "equalizer")
-        base.push(numberField("inputGain", "Input", "dB"), numberField("outputGain", "Output", "dB"));
-    return base.concat(specialized);
+function propertyFields(pluginId, catalog, band, channel) {
+    if (catalog && Array.isArray(catalog[pluginId])) {
+        const available = catalog[pluginId].slice();
+        if ((pluginId === "equalizer" || pluginId === "midside_equalizer") && Number.isInteger(band))
+            return equalizerBandFields(band, channel || (pluginId === "equalizer" ? "left" : "mid")).concat(available);
+        return available;
+    }
+    return [];
 }
 
-function propertyField(pluginId, name) {
-    return propertyFields(pluginId).find(field => field.name === name) || null;
+function propertyField(pluginId, name, catalog, band, channel) {
+    return propertyFields(pluginId, catalog, band, channel).find(field => field.name === name) || null;
 }
 
 function parseProperty(value, type) {
     const text = String(value === undefined || value === null ? "" : value).trim();
+    if (type === "string")
+        return {
+            valid: text.length <= 512 && !/[:\r\n\x00-\x1f\x7f]/.test(text),
+            value: text
+        };
     if (type === "bool") {
         if (text === "true" || text === "1")
             return {
@@ -160,11 +246,11 @@ function parseProperty(value, type) {
         };
     const number = Number(text);
     return {
-        valid: Number.isFinite(number) && Math.abs(number) <= 100000 && (type !== "int" || Number.isInteger(number)),
+        valid: Number.isFinite(number) && Math.abs(number) <= 100000 && (type !== "int" && type !== "enum" || Number.isInteger(number)),
         value: number
     };
 }
 
 function sameProperty(left, right, type) {
-    return type === "bool" ? left === right : Math.abs(Number(left) - Number(right)) < 0.000001;
+    return type === "bool" || type === "string" ? left === right : Math.abs(Number(left) - Number(right)) < 0.000001;
 }
