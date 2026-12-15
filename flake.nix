@@ -83,6 +83,21 @@
             ];
             dontWrapQtApps = true;
           };
+          fileManagerPlugin = pkgs.stdenv.mkDerivation {
+            pname = "qs-filemanager";
+            version = "0.1.0";
+            src = ./plugins/filemanager;
+            nativeBuildInputs = [
+              pkgs.cmake
+              pkgs.ninja
+            ];
+            buildInputs = [
+              pkgs.qt6.qtbase
+              pkgs.qt6.qtdeclarative
+            ];
+            doCheck = true;
+            dontWrapQtApps = true;
+          };
           fileChooserPortal = pkgs.stdenv.mkDerivation {
             pname = "inspire-filechooser-portal";
             version = "0.1.0";
@@ -90,6 +105,7 @@
             nativeBuildInputs = [
               pkgs.cmake
               pkgs.ninja
+              pkgs.makeWrapper
             ];
             buildInputs = [ pkgs.qt6.qtbase ];
             dontWrapQtApps = true;
@@ -103,8 +119,11 @@
               cat > $out/share/xdg-desktop-portal/portals/inspire.portal <<EOF
               [portal]
               DBusName=org.freedesktop.impl.portal.desktop.inspire
-              Interfaces=org.freedesktop.impl.portal.FileChooser;
+              Interfaces=org.freedesktop.impl.portal.FileChooser;org.freedesktop.impl.portal.AppChooser;org.freedesktop.impl.portal.Access;org.freedesktop.impl.portal.Wallpaper;org.freedesktop.impl.portal.Account;org.freedesktop.impl.portal.DynamicLauncher;org.freedesktop.impl.portal.Print;
               EOF
+              wrapProgram $out/bin/inspire-filechooser \
+                --set QS_PORTAL_LP_PATH ${pkgs.cups}/bin/lp \
+                --set QS_PORTAL_LPSTAT_PATH ${pkgs.cups}/bin/lpstat
             '';
           };
           screenPicker = pkgs.stdenv.mkDerivation {
@@ -119,7 +138,10 @@
             buildInputs = [ pkgs.qt6.qtbase ];
             dontWrapQtApps = true;
             postInstall = ''
-              wrapProgram $out/bin/inspire-screen-picker --set QS_SCREEN_PICKER_FALLBACK ${pkgs.xdg-desktop-portal-hyprland}/bin/hyprland-share-picker
+              wrapProgram $out/bin/inspire-screen-picker \
+                --set QS_SCREEN_PICKER_FALLBACK ${pkgs.xdg-desktop-portal-hyprland}/bin/hyprland-share-picker \
+                --set QS_GRIM_PATH ${pkgs.grim}/bin/grim \
+                --prefix PATH : ${pkgs.hyprland}/bin
             '';
           };
           defaultApps = pkgs.stdenv.mkDerivation {
@@ -153,6 +175,7 @@
           filechooser-portal = fileChooserPortal;
           screen-picker = screenPicker;
           default-apps = defaultApps;
+          filemanager = fileManagerPlugin;
           config = pkgs.stdenv.mkDerivation {
             name = "quickshell-config";
             src = pkgs.lib.fileset.toSource {
@@ -183,6 +206,7 @@
               qmlQuickshell
               mediaEngine
               cachePlugin
+              fileManagerPlugin
               displayPowerPlugin
               defaultApps
             ];
@@ -193,6 +217,7 @@
                   --prefix QML2_IMPORT_PATH : "${qtMultimedia}/lib/qt-6/qml" \
                   --prefix QML2_IMPORT_PATH : "${mediaEngine}/lib/qt-6/qml" \
                   --prefix QML2_IMPORT_PATH : "${cachePlugin}/lib/qt-6/qml" \
+                  --prefix QML2_IMPORT_PATH : "${fileManagerPlugin}/lib/qt-6/qml" \
                   --prefix QML2_IMPORT_PATH : "${displayPowerPlugin}/lib/qt-6/qml" \
                   --prefix QML2_IMPORT_PATH : "${kirigami}/lib/qt-6/qml" \
                   --prefix QT_PLUGIN_PATH : "${qtMultimedia}/lib/qt-6/plugins" \

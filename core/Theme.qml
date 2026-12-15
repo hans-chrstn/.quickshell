@@ -37,6 +37,7 @@ Singleton {
     readonly property color overlay: "#f01c1c1c"
     readonly property color wallpaperFallback: "#000000"
     readonly property color scrim: "#52000000"
+    readonly property color chooserScrim: "#78000000"
     readonly property color shadow: "#b3000000"
     readonly property color controlShadow: "#3d000000"
 

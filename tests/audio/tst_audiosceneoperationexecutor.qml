@@ -13,6 +13,10 @@ TestCase {
     property var inputSelection: selection("input")
     property var outputPending: pending("output", false)
     property var inputPending: pending("input", false)
+    property var applications: ({
+            playing: [],
+            recording: []
+        })
     property int requestSequence: 0
     property var requests: []
 
@@ -92,6 +96,36 @@ TestCase {
         };
     }
 
+    function requestApplicationVolume(groupKey, value) {
+        requests = requests.concat([
+            {
+                kind: "application-volume",
+                groupKey: groupKey,
+                value: value
+            }
+        ]);
+        return {
+            accepted: true,
+            code: "queued",
+            sequence: ++requestSequence
+        };
+    }
+
+    function requestApplicationMuted(groupKey, value) {
+        requests = requests.concat([
+            {
+                kind: "application-mute",
+                groupKey: groupKey,
+                value: value
+            }
+        ]);
+        return {
+            accepted: true,
+            code: "queued",
+            sequence: ++requestSequence
+        };
+    }
+
     AudioSceneOperationExecutor {
         id: executor
 
@@ -104,6 +138,9 @@ TestCase {
         requestDevice: testCase.requestDevice
         requestPreset: testCase.requestPreset
         requestVolume: testCase.requestVolume
+        applications: testCase.applications
+        requestApplicationVolume: testCase.requestApplicationVolume
+        requestApplicationMuted: testCase.requestApplicationMuted
     }
 
     SignalSpy {
@@ -130,10 +167,66 @@ TestCase {
         inputSelection = selection("input");
         outputPending = pending("output", false);
         inputPending = pending("input", false);
+        applications = ({
+                playing: [],
+                recording: []
+            });
         requestSequence = 0;
         requests = [];
         completedSpy.clear();
         failedSpy.clear();
+    }
+
+    function test_applicationMixerWaitsForObservedStateAndCanRollback() {
+        applications = {
+            playing: [
+                {
+                    key: "playback-stream:player",
+                    ready: true,
+                    volume: 0.8,
+                    muted: false
+                }
+            ],
+            recording: []
+        };
+        verify(executor.run({
+            kind: "application-volume",
+            groupKey: "playback-stream:player",
+            value: 0.4
+        }, 12, false));
+        compare(completedSpy.count, 0);
+        compare(requests[0].value, 0.4);
+        applications = {
+            playing: [
+                {
+                    key: "playback-stream:player",
+                    ready: true,
+                    volume: 0.4,
+                    muted: false
+                }
+            ],
+            recording: []
+        };
+        compare(completedSpy.count, 1);
+        compare(completedSpy.signalArguments[0][1].rollbackStep.value, 0.8);
+        verify(executor.run({
+            kind: "application-mute",
+            groupKey: "playback-stream:player",
+            value: true
+        }, 13, false));
+        applications = {
+            playing: [
+                {
+                    key: "playback-stream:player",
+                    ready: true,
+                    volume: 0.4,
+                    muted: true
+                }
+            ],
+            recording: []
+        };
+        compare(completedSpy.count, 2);
+        compare(completedSpy.signalArguments[1][1].rollbackStep.value, false);
     }
 
     function test_deviceWaitsForMatchingAuthoritativeConfirmation() {

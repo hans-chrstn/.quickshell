@@ -67,8 +67,8 @@ PanelWindow {
         id: chooser
         visible: root.chooserHere
         anchors.centerIn: parent
-        width: Math.min(640, root.width - Design.space24 * 2)
-        height: Math.min(560, root.height - Design.space24 * 2, Math.max(350, 210 + (ScreenPickerService.request?.outputs?.length || 0) * 52 + (ScreenPickerService.request?.windows?.length || 0) * 58))
+        width: Math.min(700, root.width - Design.space24 * 2)
+        height: Math.min(650, root.height - Design.space24 * 2, Math.max(380, 128 + Math.ceil((ScreenPickerService.request?.outputs?.length || 0) / 2) * ((ScreenPickerService.request?.outputs?.length || 0) === 1 ? 390 : 230) + Math.min(ScreenPickerService.request?.windows?.length || 0, 3) * 54 + (ScreenPickerService.request?.allowToken ? 48 : 0)))
         cornerRadius: Design.radiusPanel
         scale: ScreenPickerService.closing || !root.chooserHere ? 0.96 : 1
         opacity: ScreenPickerService.closing || !root.chooserHere ? 0 : 1
@@ -98,7 +98,7 @@ PanelWindow {
 
                 Text {
                     width: parent.width - closeButton.width - Design.space8
-                    text: "Share a screen or window"
+                    text: "Choose what to share"
                     color: Theme.textPrimary
                     font.family: Design.fontDisplay
                     font.pixelSize: Design.typeTitle
@@ -115,7 +115,7 @@ PanelWindow {
 
             Flickable {
                 width: parent.width
-                height: Math.max(0, parent.height - 130)
+                height: Math.max(0, parent.height - (ScreenPickerService.request?.allowToken ? 102 : 54))
                 contentWidth: width
                 contentHeight: itemColumn.implicitHeight
                 clip: true
@@ -124,52 +124,42 @@ PanelWindow {
                 Column {
                     id: itemColumn
                     width: parent.width
-                    spacing: Design.space8
+                    spacing: Design.space12
 
-                    Repeater {
-                        model: ScreenPickerService.request?.outputs || []
-                        delegate: Row {
-                            required property var modelData
-                            width: itemColumn.width
-                            height: Design.minimumTouchTarget + Design.space8
-                            spacing: Design.space8
+                    Text {
+                        width: parent.width
+                        text: "Displays"
+                        color: Theme.textSecondary
+                        font.family: Design.fontText
+                        font.pixelSize: Design.typeBody
+                    }
 
-                            HighlightableSurface {
-                                width: parent.width - regionButton.width - Design.space8
-                                height: parent.height
-                                cornerRadius: Design.radiusControl
-                                accessibleName: "Share " + modelData.name
-                                onSurfaceActivated: ScreenPickerService.select("screen", modelData.name)
+                    Flow {
+                        width: itemColumn.width
+                        spacing: Design.space8
 
-                                Row {
-                                    anchors.fill: parent
-                                    anchors.margins: Design.space12
-                                    spacing: Design.space12
-                                    IslandGlyph {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        name: "monitor"
-                                        width: 20
-                                        height: 20
-                                        glyphColor: Theme.textSecondary
-                                    }
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: modelData.name
-                                        color: Theme.textPrimary
-                                        font.family: Design.fontText
-                                        font.pixelSize: Design.typeBody
-                                    }
-                                }
-                            }
-
-                            GlyphButton {
-                                id: regionButton
-                                anchors.verticalCenter: parent.verticalCenter
-                                glyph: "crop"
-                                accessibleName: "Select region on " + modelData.name
-                                onActivated: ScreenPickerService.startRegion(modelData.name)
+                        Repeater {
+                            model: ScreenPickerService.request?.outputs || []
+                            delegate: ScreenPickerDisplayCard {
+                                required property var modelData
+                                required property int index
+                                output: modelData
+                                order: index + 1
+                                preferred: ScreenPickerService.targetScreenName === modelData.name
+                                width: (ScreenPickerService.request?.outputs?.length || 0) === 1 ? itemColumn.width : (itemColumn.width - Design.space8) / 2
+                                onScreenRequested: name => ScreenPickerService.select("screen", name)
+                                onRegionRequested: name => ScreenPickerService.startRegion(name)
                             }
                         }
+                    }
+
+                    Text {
+                        width: parent.width
+                        visible: (ScreenPickerService.request?.windows?.length || 0) > 0
+                        text: "Windows"
+                        color: Theme.textSecondary
+                        font.family: Design.fontText
+                        font.pixelSize: Design.typeBody
                     }
 
                     Repeater {
@@ -222,6 +212,7 @@ PanelWindow {
             HighlightableSurface {
                 width: parent.width
                 height: Design.minimumTouchTarget
+                visible: ScreenPickerService.request?.allowToken === true
                 cornerRadius: Design.radiusControl
                 selected: ScreenPickerService.rememberChoice
                 accessibleName: "Remember this sharing choice"
@@ -229,7 +220,7 @@ PanelWindow {
 
                 Text {
                     anchors.centerIn: parent
-                    text: ScreenPickerService.rememberChoice ? "✓  Remember this choice" : "Remember this choice"
+                    text: ScreenPickerService.rememberChoice ? "Remember this choice  ✓" : "Remember this choice"
                     color: Theme.textPrimary
                     font.family: Design.fontText
                     font.pixelSize: Design.typeBody

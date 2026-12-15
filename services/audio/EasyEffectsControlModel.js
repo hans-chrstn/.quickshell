@@ -21,6 +21,11 @@ function exclusion(value) {
     return text;
 }
 
+function presetName(value) {
+    const name = String(value || "");
+    return name.length > 0 && name.length <= 100 && name === name.trim() && !name.startsWith(".") && !/[\/\\\x00-\x1f\x7f\ud800-\udfff]/.test(name) ? name : "";
+}
+
 function command(kind, target, value, position) {
     const pipe = pipeline(target);
     if (!pipe)
@@ -58,6 +63,58 @@ function outputRouteCommand(value) {
     if (name.length === 0 || name.length > 256 || name !== name.trim() || /[\x00-\x1f\x7f]/.test(name))
         return "";
     return "qs_output_target:" + encodeURIComponent(name);
+}
+
+function autoloadCommand(kind, target, presetValue, deviceValue, routeValue) {
+    const pipe = pipeline(target);
+    const preset = presetName(presetValue);
+    const device = String(deviceValue || "");
+    const route = String(routeValue || "");
+    if (!pipe || !preset || device.length === 0 || device.length > 256 || device !== device.trim() || /[\x00-\x1f\x7f]/.test(device))
+        return "";
+    if (kind === "set")
+        return "qs_autoload_set:" + pipe + ":" + encodeURIComponent(preset) + ":" + encodeURIComponent(device);
+    if (kind === "remove" && route.length <= 256 && !/[\x00-\x1f\x7f]/.test(route))
+        return "qs_autoload_remove:" + pipe + ":" + encodeURIComponent(preset) + ":" + encodeURIComponent(device) + ":" + encodeURIComponent(route);
+    return "";
+}
+
+function savePresetCommand(target, presetValue) {
+    const pipe = pipeline(target);
+    const preset = presetName(presetValue);
+    return pipe && preset ? "qs_preset_save:" + pipe + ":" + encodeURIComponent(preset) : "";
+}
+
+function parseAutoloadList(value) {
+    const parsed = parseResponse(value);
+    if (!parsed.accepted || parsed.code !== "ok")
+        return {
+            accepted: false,
+            code: parsed.code,
+            items: []
+        };
+    try {
+        const raw = JSON.parse(decodeURIComponent(parsed.payload));
+        if (!Array.isArray(raw) || raw.length > 128)
+            throw new Error("Invalid profile list");
+        const items = raw.map(entry => ({
+                    device: String(entry?.device || "").slice(0, 256),
+                    description: String(entry?.["device-description"] || "").slice(0, 256),
+                    route: String(entry?.["device-profile"] || "").slice(0, 256),
+                    preset: String(entry?.["preset-name"] || "").slice(0, 100)
+                })).filter(entry => entry.device.length > 0 && entry.preset.length > 0);
+        return {
+            accepted: true,
+            code: "ok",
+            items: items
+        };
+    } catch (error) {
+        return {
+            accepted: false,
+            code: "invalid-response",
+            items: []
+        };
+    }
 }
 
 function parseOutputRoute(value) {

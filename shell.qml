@@ -15,6 +15,7 @@ import qs.services.controlcenter
 import qs.services.capture
 import qs.services.display
 import qs.services.filechooser
+import qs.services.portal
 import qs.services.screenpicker
 import qs.services.island
 import qs.services.launcher
@@ -109,6 +110,26 @@ ShellRoot {
     Variants {
         model: Quickshell.screens
 
+        delegate: EdgeReserveWindow {
+            required property var modelData
+            variantScreen: modelData
+            edge: "left"
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        delegate: EdgeReserveWindow {
+            required property var modelData
+            variantScreen: modelData
+            edge: "bottom"
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+
         delegate: IslandWindow {
             required property var modelData
             screen: modelData
@@ -137,6 +158,15 @@ ShellRoot {
         model: Quickshell.screens
 
         delegate: FileChooserWindow {
+            required property var modelData
+            variantScreen: modelData
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        delegate: PortalDialogWindow {
             required property var modelData
             variantScreen: modelData
         }

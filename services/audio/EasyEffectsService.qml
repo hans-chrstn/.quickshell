@@ -100,6 +100,18 @@ Singleton {
         return providerLoader.item?.setOutputRoute(value) || rejection("provider-unloaded", "Open the Effects page before changing the output route.");
     }
 
+    function setAutoload(pipeline, preset, device) {
+        return providerLoader.item?.setAutoload(pipeline, preset, device) || rejection("provider-unloaded", "Open the Effects page before assigning a device preset.");
+    }
+
+    function removeAutoload(pipeline, preset, device, route) {
+        return providerLoader.item?.removeAutoload(pipeline, preset, device, route) || rejection("provider-unloaded", "Open the Effects page before removing a device preset.");
+    }
+
+    function savePreset(pipeline, preset) {
+        return providerLoader.item?.savePreset(pipeline, preset) || rejection("provider-unloaded", "Open the Effects page before saving a preset.");
+    }
+
     function rejection(code, message) {
         return {
             accepted: false,
@@ -151,6 +163,11 @@ Singleton {
                     outputRoute: {
                         followDefault: false,
                         device: ""
+                    },
+                    autoloadSupported: false,
+                    autoload: {
+                        input: [],
+                        output: []
                     },
                     busy: false,
                     lastResult: null

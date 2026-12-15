@@ -53,7 +53,8 @@ TestCase {
             outputDeviceKey: "output-device:speakers",
             inputDeviceKey: "input-device:microphone",
             outputCeiling: 0.8,
-            inputCeiling: 0.6
+            inputCeiling: 0.6,
+            applicationMixers: []
         });
         verify(!JSON.stringify(captured.scene).includes("presetContents"));
     }
@@ -65,6 +66,58 @@ TestCase {
         verify(captured.accepted);
         compare(captured.scene.outputPreset, "Music");
         compare(captured.scene.inputPreset, "");
+    }
+
+    function test_captureAndApplyApplicationMixerWithoutBlockingEndedApps() {
+        const current = context();
+        current.applications = {
+            playing: [
+                {
+                    key: "playback-stream:org.example.Player",
+                    applicationKey: "org.example.Player",
+                    ready: true,
+                    volume: 0.42,
+                    muted: false,
+                    capabilities: {
+                        volumeWrite: true,
+                        muteWrite: true
+                    }
+                }
+            ],
+            recording: []
+        };
+        const scene = AudioSceneModel.capture("Player", current, [], "1").scene;
+        compare(scene.applicationMixers, [
+            {
+                groupKey: "playback-stream:org.example.Player",
+                volume: 0.42,
+                muted: false
+            }
+        ]);
+        const changed = context();
+        changed.applications = {
+            playing: [
+                {
+                    key: "playback-stream:org.example.Player",
+                    applicationKey: "org.example.Player",
+                    ready: true,
+                    volume: 0.9,
+                    muted: true,
+                    capabilities: {
+                        volumeWrite: true,
+                        muteWrite: true
+                    }
+                }
+            ],
+            recording: []
+        };
+        const plan = AudioSceneModel.applyPlan(scene, changed);
+        verify(plan.accepted);
+        compare(plan.steps.slice(-2).map(step => step.kind), ["application-volume", "application-mute"]);
+        changed.applications.playing = [];
+        const missingApp = AudioSceneModel.applyPlan(scene, changed);
+        verify(missingApp.accepted);
+        verify(!missingApp.steps.some(step => step.kind.startsWith("application-")));
     }
 
     function test_captureUsesStableUniqueIdsAndBoundsNames() {

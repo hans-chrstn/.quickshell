@@ -19,6 +19,9 @@ function summary(scene) {
         parts.push(outputPreset + " output");
     if (inputPreset.length > 0)
         parts.push(inputPreset + " input");
+    const mixerCount = Array.isArray(scene?.applicationMixers) ? scene.applicationMixers.length : 0;
+    if (mixerCount > 0)
+        parts.push(mixerCount + (mixerCount === 1 ? " app" : " apps"));
     const levels = [percent(scene?.outputCeiling), percent(scene?.inputCeiling)].filter(value => value.length > 0);
     if (levels.length > 0)
         parts.push(levels.join(" / "));

@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Qt.labs.folderlistmodel
 import Quickshell
+import InspireFileManager
 import qs.components
 import qs.components.filepicker
 import qs.components.scrolling
@@ -15,6 +16,7 @@ Item {
     id: root
 
     property string mode: "files"
+    property bool portalMode: false
     property string initialPath: Quickshell.env("HOME") || "/"
     property string currentPath: normalizedPath(initialPath)
     property bool showHidden: false
@@ -35,6 +37,10 @@ Item {
     property bool confirmOverwrite: false
     property bool locationEditing: false
     property string locationValue: ""
+    property string pendingOperation: ""
+    property string operationName: ""
+    property string operationPath: ""
+    property string operationDisplayName: ""
     readonly property bool saveMode: mode === "save"
     readonly property bool directoryMode: mode === "directory" || mode === "save-files"
     readonly property bool wallpaperMode: mode === "wallpaper"
@@ -86,9 +92,65 @@ Item {
     function enter(path) {
         currentPath = normalizedPath(path);
         internalError = "";
+        externalError = "";
         selectedPaths = [];
         confirmOverwrite = false;
         locationEditing = false;
+        pendingOperation = "";
+    }
+
+    function selectSaveFile(name, path) {
+        suggestedName = name;
+        selectedPaths = [path];
+        confirmOverwrite = false;
+        internalError = "";
+    }
+
+    function startCreate(kind) {
+        pendingOperation = kind;
+        operationName = "";
+        operationPath = "";
+        operationDisplayName = "";
+        internalError = "";
+        Qt.callLater(() => newNameField.forceActiveFocus());
+    }
+
+    function startTrash(path, name) {
+        pendingOperation = "trash";
+        operationPath = path;
+        operationDisplayName = name;
+        internalError = "";
+    }
+
+    function finishOperation() {
+        let result;
+        if (pendingOperation === "new-folder")
+            result = FileManagerService.createDirectory(currentPath, operationName.trim());
+        else if (pendingOperation === "new-file")
+            result = FileManagerService.createFile(currentPath, operationName.trim());
+        else if (pendingOperation === "trash")
+            result = FileManagerService.moveToTrash(operationPath);
+        else
+            return;
+        if (!result.ok) {
+            internalError = result.error;
+            return;
+        }
+        if (pendingOperation === "new-folder")
+            enter(result.path);
+        else if (pendingOperation === "new-file") {
+            if (saveMode)
+                selectSaveFile(operationName.trim(), result.path);
+            else
+                selectedPaths = [result.path];
+        } else {
+            selectedPaths = selectedPaths.filter(path => path !== operationPath);
+            if (saveMode && suggestedName === operationDisplayName)
+                suggestedName = "";
+            confirmOverwrite = false;
+        }
+        pendingOperation = "";
+        internalError = "";
     }
 
     function selected(path) {
@@ -186,15 +248,15 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 10
+        spacing: root.portalMode ? Design.space16 : 10
 
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
 
             GlyphButton {
-                Layout.preferredWidth: 30
-                Layout.preferredHeight: 30
+                Layout.preferredWidth: root.portalMode ? 40 : 30
+                Layout.preferredHeight: root.portalMode ? 40 : 30
                 glyph: "chevronLeft"
                 accessibleName: "Go to parent folder"
                 enabled: root.currentPath !== "/"
@@ -208,8 +270,8 @@ Item {
                 text: root.currentPath
                 elide: Text.ElideMiddle
                 color: Theme.textPrimary
-                font.family: Design.fontMono
-                font.pixelSize: Design.typeLabel
+                font.family: root.portalMode ? Design.fontText : Design.fontMono
+                font.pixelSize: root.portalMode ? Design.typeDialogBody : Design.typeLabel
 
                 TapHandler {
                     onTapped: root.editLocation()
@@ -227,7 +289,7 @@ Item {
                     text: root.locationValue
                     selectByMouse: true
                     font.family: Design.fontMono
-                    font.pixelSize: Design.typeLabel
+                    font.pixelSize: root.portalMode ? Design.typeDialogBody : Design.typeLabel
                     color: Theme.textPrimary
                     background: Rectangle {
                         radius: Design.radiusControl
@@ -241,7 +303,86 @@ Item {
 
             PickerButton {
                 label: root.showHidden ? "Hide Hidden" : "Show Hidden"
+                large: root.portalMode
                 onActivated: root.showHidden = !root.showHidden
+            }
+
+            GlyphButton {
+                id: createButton
+                visible: root.portalMode
+                Layout.preferredWidth: 40
+                Layout.preferredHeight: 40
+                glyph: "plus"
+                accessibleName: "Create file or folder"
+                onActivated: createMenu.openFor(createButton, 0, createButton.height + Design.space4)
+
+                ContextMenu {
+                    id: createMenu
+                    actions: [
+                        {
+                            id: "new-folder",
+                            label: "New folder"
+                        },
+                        {
+                            id: "new-file",
+                            label: "New file"
+                        }
+                    ]
+                    onActionTriggered: actionId => root.startCreate(actionId)
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: root.portalMode && root.pendingOperation.length > 0
+            spacing: Design.space8
+
+            Text {
+                visible: root.pendingOperation === "trash"
+                Layout.fillWidth: true
+                text: "Move “" + root.operationDisplayName + "” to Trash?"
+                elide: Text.ElideMiddle
+                color: Theme.textPrimary
+                font.family: Design.fontText
+                font.pixelSize: Design.typeDialogBody
+            }
+
+            TextField {
+                id: newNameField
+                visible: root.pendingOperation !== "trash"
+                Layout.fillWidth: true
+                Layout.preferredHeight: 40
+                text: root.operationName
+                placeholderText: root.pendingOperation === "new-folder" ? "Folder name" : "File name"
+                selectByMouse: true
+                color: Theme.textPrimary
+                placeholderTextColor: Theme.textTertiary
+                font.family: Design.fontText
+                font.pixelSize: Design.typeDialogBody
+                background: Rectangle {
+                    radius: Design.radiusControl
+                    color: Theme.fillElevated
+                    border.color: newNameField.activeFocus ? Theme.focusRing : Theme.separator
+                }
+                onTextEdited: root.operationName = text
+                onAccepted: root.finishOperation()
+                Keys.onEscapePressed: root.pendingOperation = ""
+            }
+
+            PickerButton {
+                label: "Cancel"
+                large: true
+                onActivated: root.pendingOperation = ""
+            }
+
+            PickerButton {
+                label: root.pendingOperation === "trash" ? "Move to Trash" : "Create"
+                large: true
+                primary: root.pendingOperation !== "trash"
+                destructive: root.pendingOperation === "trash"
+                enabled: root.pendingOperation === "trash" || root.operationName.trim().length > 0
+                onActivated: root.finishOperation()
             }
         }
 
@@ -256,7 +397,7 @@ Item {
                 id: entryList
                 anchors.fill: parent
                 clip: true
-                spacing: 5
+                spacing: root.portalMode ? Design.space4 : 5
                 model: entries
                 boundsBehavior: Flickable.StopAtBounds
                 reuseItems: true
@@ -274,11 +415,13 @@ Item {
                     function activate() {
                         if (fileIsDir)
                             root.enter(path);
+                        else if (root.saveMode)
+                            root.selectSaveFile(fileName, path);
                         else if (selectableMedia)
                             root.toggle(path);
                     }
                     width: Math.max(0, entryList.width - 10)
-                    height: root.wallpaperMode && !fileIsDir ? 60 : 40
+                    height: root.wallpaperMode && !fileIsDir ? 60 : root.portalMode ? 48 : 40
                     activeFocusOnTab: selectableMedia
                     radius: Design.radiusControl
                     color: chosen ? Theme.fillSelected : rowHover.hovered ? Theme.fillElevated : "transparent"
@@ -293,13 +436,13 @@ Item {
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 10
-                        spacing: 10
+                        anchors.leftMargin: root.portalMode ? Design.space16 : 12
+                        anchors.rightMargin: root.portalMode ? Design.space12 : 10
+                        spacing: root.portalMode ? Design.space12 : 10
 
                         Item {
-                            Layout.preferredWidth: root.wallpaperMode && !entryRow.fileIsDir ? 52 : 17
-                            Layout.preferredHeight: root.wallpaperMode && !entryRow.fileIsDir ? 48 : 17
+                            Layout.preferredWidth: root.wallpaperMode && !entryRow.fileIsDir ? 52 : root.portalMode ? 20 : 17
+                            Layout.preferredHeight: root.wallpaperMode && !entryRow.fileIsDir ? 48 : root.portalMode ? 20 : 17
 
                             Image {
                                 anchors.fill: parent
@@ -332,7 +475,7 @@ Item {
                             elide: Text.ElideRight
                             color: Theme.textPrimary
                             font.family: Design.fontText
-                            font.pixelSize: root.wallpaperMode && !entryRow.fileIsDir ? Design.typeBody : Design.typeLabel
+                            font.pixelSize: root.wallpaperMode && !entryRow.fileIsDir ? Design.typeBody : root.portalMode ? Design.typeDialogBody : Design.typeLabel
                         }
                         IslandGlyph {
                             visible: entryRow.fileIsDir
@@ -357,9 +500,29 @@ Item {
                         onTapped: entryRow.activate()
                     }
 
+                    TapHandler {
+                        enabled: root.portalMode
+                        acceptedButtons: Qt.RightButton
+                        onTapped: fileMenu.openFor(entryRow, entryRow.width - Design.space24, entryRow.height)
+                    }
+
+                    ContextMenu {
+                        id: fileMenu
+                        actions: root.portalMode ? [
+                            {
+                                id: "trash",
+                                label: "Move to Trash"
+                            }
+                        ] : []
+                        onActionTriggered: root.startTrash(entryRow.path, entryRow.fileName)
+                    }
+
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
                             entryRow.activate();
+                            event.accepted = true;
+                        } else if (root.portalMode && event.key === Qt.Key_Delete) {
+                            root.startTrash(entryRow.path, entryRow.fileName);
                             event.accepted = true;
                         }
                     }
@@ -371,7 +534,7 @@ Item {
                     text: root.directoryMode ? "No folders here" : "No files here"
                     color: Theme.textSecondary
                     font.family: Design.fontText
-                    font.pixelSize: Design.typeLabel
+                    font.pixelSize: root.portalMode ? Design.typeBody : Design.typeLabel
                 }
             }
         }
@@ -392,7 +555,7 @@ Item {
                     placeholderText: "File name"
                     selectByMouse: true
                     font.family: Design.fontText
-                    font.pixelSize: Design.typeBody
+                    font.pixelSize: root.portalMode ? Design.typeNotificationTitle : Design.typeBody
                     color: Theme.textPrimary
                     placeholderTextColor: Theme.textTertiary
                     background: Rectangle {
@@ -402,6 +565,7 @@ Item {
                     }
                     onTextEdited: {
                         root.suggestedName = text;
+                        root.selectedPaths = [];
                         root.confirmOverwrite = false;
                         root.internalError = "";
                     }
@@ -413,6 +577,7 @@ Item {
                 id: filterButton
                 visible: root.fileFilters.length > 0
                 label: root.fileFilters.length > 0 ? root.fileFilters[root.activeFilterIndex].name : ""
+                large: root.portalMode
                 onActivated: filterMenu.openFor(filterButton, 0, filterButton.height + Design.space4)
 
                 ContextMenu {
@@ -455,6 +620,7 @@ Item {
                         const option = choice.items.find(item => item.id === selected);
                         return option ? option.label : selected === "true" ? "On" : "Off";
                     }
+                    large: root.portalMode
                     onActivated: {
                         if (choice.items.length === 0)
                             root.chooseValue(choice.id, root.selectedChoices[choice.id] === "true" ? "false" : "true");
@@ -488,12 +654,16 @@ Item {
             }
             PickerButton {
                 label: "Cancel"
+                large: root.portalMode
+                visible: root.pendingOperation.length === 0
                 onActivated: root.canceled()
             }
             PickerButton {
                 label: root.acceptLabel.length > 0 ? root.acceptLabel : root.saveMode ? root.confirmOverwrite ? "Replace" : "Save" : root.directoryMode ? "Use This Folder" : root.wallpaperMode ? "Use Wallpaper" : root.busy ? root.busyLabel : root.selectedPaths.length > 0 ? "Import " + root.selectedPaths.length : "Import"
                 primary: true
-                enabled: !root.busy && (!root.wallpaperMode || root.selectedPaths.length > 0)
+                large: root.portalMode
+                visible: root.pendingOperation.length === 0
+                enabled: !root.busy && (root.saveMode || root.directoryMode || root.selectedPaths.length > 0)
                 onActivated: root.acceptCurrent()
             }
         }

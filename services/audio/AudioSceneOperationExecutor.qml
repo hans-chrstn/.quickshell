@@ -12,6 +12,9 @@ QtObject {
     required property var requestDevice
     required property var requestPreset
     required property var requestVolume
+    required property var applications
+    required property var requestApplicationVolume
+    required property var requestApplicationMuted
     property bool busy: false
     property var operation: null
 
@@ -38,7 +41,7 @@ QtObject {
         if (busy || !step || Number(token) <= 0)
             return false;
         const kind = String(step.kind || "");
-        if (kind !== "device" && kind !== "preset" && kind !== "ceiling" && kind !== "volume")
+        if (kind !== "device" && kind !== "preset" && kind !== "ceiling" && kind !== "volume" && kind !== "application-volume" && kind !== "application-mute")
             return false;
         busy = true;
         operation = {
@@ -48,7 +51,8 @@ QtObject {
             pipeline: String(step.pipeline || ""),
             stableKey: String(step.stableKey || ""),
             preset: String(step.preset || ""),
-            value: Number(step.value),
+            groupKey: String(step.groupKey || ""),
+            value: kind === "application-mute" ? step.value === true : Number(step.value),
             rollingBack: rollingBack === true,
             mutationAccepted: false,
             requestSequence: 0,
@@ -58,6 +62,8 @@ QtObject {
             startDevice();
         else if (kind === "preset")
             startPreset();
+        else if (kind === "application-volume" || kind === "application-mute")
+            startApplication();
         else
             startVolume();
         return true;
@@ -131,6 +137,64 @@ QtObject {
         });
         operationTimeout.restart();
         reconcileVolume();
+    }
+
+    function applicationGroup() {
+        const source = applications || ({});
+        const groups = (Array.isArray(source.playing) ? source.playing : []).concat(Array.isArray(source.recording) ? source.recording : []);
+        return groups.find(group => group?.key === operation?.groupKey) || null;
+    }
+
+    function startApplication() {
+        const group = applicationGroup();
+        if (!group?.ready) {
+            deferFailure("application-ended", "The saved application is no longer producing an audio stream.", false);
+            return;
+        }
+        const volumeStep = operation.kind === "application-volume";
+        const previous = volumeStep ? Number(group.volume) : group.muted;
+        if (volumeStep && !Number.isFinite(previous) || !volumeStep && typeof previous !== "boolean") {
+            deferFailure("application-unavailable", "The application's mixer level is unavailable.", false);
+            return;
+        }
+        if (volumeStep ? Math.abs(previous - operation.value) <= 0.005 : previous === operation.value) {
+            deferCompletion(false, null);
+            return;
+        }
+        const rollbackStep = operation.rollingBack ? null : {
+            kind: operation.kind,
+            groupKey: operation.groupKey,
+            value: previous
+        };
+        operation = Object.assign({}, operation, {
+            rollbackStep: rollbackStep
+        });
+        const result = volumeStep ? requestApplicationVolume(operation.groupKey, operation.value) : requestApplicationMuted(operation.groupKey, operation.value);
+        if (!acceptedResult(result)) {
+            deferFailure(String(result?.code || "application-failed"), String(result?.message || "The application mixer could not be changed."), false);
+            return;
+        }
+        if (result.code === "unchanged") {
+            deferCompletion(false, null);
+            return;
+        }
+        operation = Object.assign({}, operation, {
+            mutationAccepted: true,
+            requestSequence: Number(result.sequence) || 0
+        });
+        operationTimeout.restart();
+        reconcileApplication();
+    }
+
+    function reconcileApplication() {
+        if (!busy || operation?.kind !== "application-volume" && operation?.kind !== "application-mute" || !operation.mutationAccepted)
+            return;
+        const group = applicationGroup();
+        if (!group?.ready)
+            return;
+        const confirmed = operation.kind === "application-volume" ? Number.isFinite(Number(group.volume)) && Math.abs(Number(group.volume) - operation.value) <= 0.005 : group.muted === operation.value;
+        if (confirmed)
+            finishCompleted(true, operation.rollbackStep);
     }
 
     function reconcileDevice() {
@@ -217,6 +281,7 @@ QtObject {
     onInputStateChanged: reconcileVolume()
     onOutputPendingChanged: reconcileVolume()
     onInputPendingChanged: reconcileVolume()
+    onApplicationsChanged: reconcileApplication()
 
     property Timer operationTimeout: Timer {
         interval: 2200

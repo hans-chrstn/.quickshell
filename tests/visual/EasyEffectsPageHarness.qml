@@ -23,8 +23,8 @@ ShellRoot {
         screen: root.targetScreen
         anchors.top: true
         anchors.right: true
-        implicitWidth: 600
-        implicitHeight: 300
+        implicitWidth: 650
+        implicitHeight: 520
         color: "transparent"
 
         Rectangle {
@@ -43,11 +43,12 @@ ShellRoot {
 
     Component.onCompleted: {
         AudioPanelService.selectEffectsPipeline(root.view.startsWith("input") ? "input" : "output");
-        AudioPanelService.selectEffectsSection(root.view === "tools" || root.view === "output-picker" ? "tools" : root.view === "exclusions" ? "exclusions" : root.view.endsWith("presets") ? "presets" : "chain");
+        AudioPanelService.selectEffectsSection(root.view === "tools" || root.view === "output-picker" ? "tools" : root.view === "exclusions" ? "exclusions" : root.view.endsWith("presets") || root.view.endsWith("devices") ? "presets" : "chain");
         EasyEffectsService.setConsumer("effects-visual-harness", true);
-        AudioService.setInventoryConsumer("effects-visual-harness", root.view === "tools" || root.view === "output-picker" || root.view === "exclusions");
+        AudioService.setInventoryConsumer("effects-visual-harness", root.view === "tools" || root.view === "output-picker" || root.view === "exclusions" || root.view.endsWith("devices"));
         effectsPage.addingEffect = root.view === "catalog";
         effectsPage.outputPickerOpen = root.view === "output-picker";
+        effectsPage.devicePresetView = root.view.endsWith("devices");
     }
 
     Component.onDestruction: {

@@ -4,11 +4,15 @@ import qs.panels
 import qs.services.screenpicker
 
 ShellRoot {
+    id: root
+
     readonly property var targetScreen: Quickshell.screens.find(screen => screen.name === "DP-1") || null
     readonly property string autotestMode: Quickshell.env("QS_SCREEN_PICKER_AUTOTEST") || ""
+    readonly property int autotestTicks: Math.max(0, Number(Quickshell.env("QS_SCREEN_PICKER_AUTOTEST_TICKS")) || 0)
+    property int activeTicks: 0
 
     Component.onCompleted: {
-        if (autotestMode === "")
+        if (autotestMode === "" && Quickshell.env("QS_SCREEN_PICKER_NO_PREVIEW") !== "1")
             ScreenPickerService.preview("DP-1");
     }
 
@@ -19,6 +23,9 @@ ShellRoot {
         onTriggered: {
             if (!ScreenPickerService.active)
                 return;
+            if (root.activeTicks++ < root.autotestTicks)
+                return;
+            stop();
             if (autotestMode === "region")
                 ScreenPickerService.select("region", "DP-1", {
                     x: 10,

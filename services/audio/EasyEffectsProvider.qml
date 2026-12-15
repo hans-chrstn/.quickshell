@@ -149,6 +149,18 @@ Item {
         return control.setOutputRoute(value);
     }
 
+    function setAutoload(pipeline, preset, device) {
+        return control.setAutoload(pipeline, preset, device);
+    }
+
+    function removeAutoload(pipeline, preset, device, route) {
+        return control.removeAutoload(pipeline, preset, device, route);
+    }
+
+    function savePreset(pipeline, preset) {
+        return control.savePreset(pipeline, preset);
+    }
+
     function queryPlugin(id, page, band, channel) {
         const plugin = findPlugin(id);
         if (!plugin)
@@ -639,6 +651,11 @@ Item {
                 },
                 outputRouteSupported: control.outputRouteSupported,
                 outputRoute: Object.assign({}, control.outputRoute),
+                autoloadSupported: control.autoloadSupported,
+                autoload: {
+                    input: control.autoload.input.slice(),
+                    output: control.autoload.output.slice()
+                },
                 busy: control.busy,
                 lastResult: control.lastResult
             },
@@ -688,7 +705,11 @@ Item {
         id: control
         socketPath: root.socketPath
         enabled: root.serverReady
-        onResultOccurred: result => root.resultOccurred(result)
+        onResultOccurred: result => {
+            root.resultOccurred(result);
+            if (result.kind === "preset-save" && result.accepted)
+                Qt.callLater(root.refresh);
+        }
     }
 
     EasyEffectsCliClient {

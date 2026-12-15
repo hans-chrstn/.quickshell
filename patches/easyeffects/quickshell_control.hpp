@@ -3,9 +3,16 @@
 #include "easyeffects_db_streaminputs.h"
 #include "easyeffects_db_streamoutputs.h"
 #include "pipeline_type.hpp"
+#include "presets_manager.hpp"
 #include "pw_manager.hpp"
 #include "tags_plugin_name.hpp"
 #include <QChar>
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QStandardPaths>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
@@ -78,6 +85,50 @@ inline auto valid_exclusion(const QString &value) -> bool {
     return true;
 }
 
+inline auto valid_preset(const QString &name) -> bool {
+    if (name.isEmpty() || name.size() > 100 || name.trimmed() != name || name.startsWith(u'.')) {
+        return false;
+    }
+    for (const auto ch : name) {
+        if (!ch.isPrint() || ch == QChar::ReplacementCharacter || ch == u'/' || ch == u'\\') {
+            return false;
+        }
+    }
+    return true;
+}
+
+inline auto autoload_profiles(PipelineType target) -> QJsonArray {
+    const auto directory =
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
+        (target == PipelineType::input ? QStringLiteral("/autoload/input") : QStringLiteral("/autoload/output"));
+    QJsonArray profiles;
+    for (const auto &name : QDir(directory).entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name)) {
+        if (profiles.size() >= 128) {
+            break;
+        }
+        QFile file(directory + u'/' + name);
+        if (!file.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        const auto document = QJsonDocument::fromJson(file.read(16384));
+        if (!document.isObject()) {
+            continue;
+        }
+        const auto value = document.object();
+        if (!value.value("device").isString() || !value.value("preset-name").isString() ||
+            !value.value("device-profile").isString()) {
+            continue;
+        }
+        profiles.append(value);
+    }
+    return profiles;
+}
+
+inline auto encoded_profiles(PipelineType target) -> QString {
+    return QStringLiteral("ok:") + QString::fromLatin1(QUrl::toPercentEncoding(QString::fromUtf8(
+                                       QJsonDocument(autoload_profiles(target)).toJson(QJsonDocument::Compact))));
+}
+
 inline auto response(const QString &command) -> QString {
     const auto parts = command.split(u':');
     const auto action = parts.value(0);
@@ -139,6 +190,81 @@ inline auto response(const QString &command) -> QString {
             encoded.append(QString::fromLatin1(QUrl::toPercentEncoding(name)));
         }
         return QStringLiteral("ok:") + encoded.join(u',');
+    }
+    if (action == QStringLiteral("qs_autoload_list") && parts.size() == 2) {
+        return encoded_profiles(*target);
+    }
+    if (action == QStringLiteral("qs_preset_save") && parts.size() == 3) {
+        const auto preset = QUrl::fromPercentEncoding(parts.at(2).toUtf8());
+        if (!valid_preset(preset)) {
+            return QStringLiteral("error:invalid-preset");
+        }
+        auto &manager = presets::Manager::self();
+        for (const auto &path : manager.get_local_presets_paths(*target)) {
+            if (QString::fromStdString(path.stem().string()) == preset) {
+                return QStringLiteral("error:preset-exists");
+            }
+        }
+        if (!manager.add(*target, preset)) {
+            return QStringLiteral("error:write-unconfirmed");
+        }
+        if (!manager.loadLocalPresetFile(*target, preset)) {
+            manager.remove(*target, preset);
+            return QStringLiteral("error:load-unconfirmed");
+        }
+        return QStringLiteral("ok:") + parts.at(2);
+    }
+    if (action == QStringLiteral("qs_autoload_set") && parts.size() == 4) {
+        const auto preset = QUrl::fromPercentEncoding(parts.at(2).toUtf8());
+        const auto device = QUrl::fromPercentEncoding(parts.at(3).toUtf8());
+        if (!valid_preset(preset) || device.isEmpty() || device.size() > 256 || device.trimmed() != device) {
+            return QStringLiteral("error:invalid-autoload");
+        }
+        const auto node = pw::Manager::self().model_nodes.get_node_by_name(device);
+        const auto mediaClass =
+            *target == PipelineType::input ? QStringLiteral("Audio/Source") : QStringLiteral("Audio/Sink");
+        if (node.serial == SPA_ID_INVALID || node.media_class != mediaClass ||
+            node.name.startsWith(QStringLiteral("easyeffects_"))) {
+            return QStringLiteral("error:device-unavailable");
+        }
+        auto &manager = presets::Manager::self();
+        bool presetFound = false;
+        for (const auto &path : manager.get_local_presets_paths(*target)) {
+            if (QString::fromStdString(path.stem().string()) == preset) {
+                presetFound = true;
+                break;
+            }
+        }
+        if (!presetFound) {
+            return QStringLiteral("error:preset-unavailable");
+        }
+        manager.addAutoload(*target, preset, node.name, node.description, node.device_route_description);
+        for (const auto &entry : autoload_profiles(*target)) {
+            const auto profile = entry.toObject();
+            if (profile.value("device").toString() == node.name &&
+                profile.value("device-profile").toString() == node.device_route_description &&
+                profile.value("preset-name").toString() == preset) {
+                return QStringLiteral("ok:") + parts.at(2);
+            }
+        }
+        return QStringLiteral("error:write-unconfirmed");
+    }
+    if (action == QStringLiteral("qs_autoload_remove") && parts.size() == 5) {
+        const auto preset = QUrl::fromPercentEncoding(parts.at(2).toUtf8());
+        const auto device = QUrl::fromPercentEncoding(parts.at(3).toUtf8());
+        const auto route = QUrl::fromPercentEncoding(parts.at(4).toUtf8());
+        if (!valid_preset(preset) || device.isEmpty() || device.size() > 256 || route.size() > 256) {
+            return QStringLiteral("error:invalid-autoload");
+        }
+        presets::Manager::self().removeAutoload(*target, preset, device, route);
+        for (const auto &entry : autoload_profiles(*target)) {
+            const auto profile = entry.toObject();
+            if (profile.value("device").toString() == device && profile.value("device-profile").toString() == route &&
+                profile.value("preset-name").toString() == preset) {
+                return QStringLiteral("error:write-unconfirmed");
+            }
+        }
+        return QStringLiteral("ok:") + parts.at(2);
     }
     if (action == QStringLiteral("qs_effect_add") && parts.size() == 3) {
         const auto base = parts.at(2);

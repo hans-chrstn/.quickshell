@@ -6,17 +6,19 @@ Rectangle {
 
     required property string label
     property bool primary: false
+    property bool destructive: false
+    property bool large: false
     signal activated
 
-    implicitWidth: Math.max(Design.minimumTouchTarget, labelText.implicitWidth + Design.space24)
-    implicitHeight: Design.minimumTouchTarget
+    implicitWidth: Math.max(Design.minimumTouchTarget, labelText.implicitWidth + (large ? Design.space16 * 2 : Design.space24))
+    implicitHeight: large ? 40 : Design.minimumTouchTarget
     activeFocusOnTab: enabled
     radius: Design.radiusControl
-    color: primary ? Theme.accent : (hover.hovered ? Theme.fillElevated : "transparent")
+    color: !enabled ? Theme.fillElevated : destructive ? Theme.danger : primary ? Theme.accent : (hover.hovered ? Theme.fillElevated : "transparent")
     border.width: activeFocus ? 1 : 0
     border.color: Theme.focusRing
     scale: tap.pressed ? 0.97 : 1
-    opacity: enabled ? 1 : 0.45
+    opacity: enabled ? 1 : 0.75
 
     Behavior on color {
         ColorAnimation {
@@ -34,9 +36,9 @@ Rectangle {
         id: labelText
         anchors.centerIn: parent
         text: root.label
-        color: primary ? Theme.textPrimary : (hover.hovered ? Theme.textPrimary : Theme.textSecondary)
+        color: !root.enabled ? Theme.textDisabled : primary || destructive ? Theme.textPrimary : (hover.hovered ? Theme.textPrimary : Theme.textSecondary)
         font.family: Design.fontText
-        font.pixelSize: Design.typeLabel
+        font.pixelSize: root.large ? Design.typeDialogBody : Design.typeLabel
         font.weight: Font.Medium
     }
 

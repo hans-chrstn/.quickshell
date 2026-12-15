@@ -35,7 +35,7 @@ PanelWindow {
     anchors.right: true
     implicitWidth: panelWidth
     color: "transparent"
-    exclusiveZone: 0
+    exclusiveZone: Design.windowEdgeReserve
     aboveWindows: true
     focusable: bodyOpen && focusGrabEnabled
 

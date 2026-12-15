@@ -199,6 +199,18 @@ Singleton {
         return EasyEffectsService.setOutputRoute(value);
     }
 
+    function setEffectsAutoload(pipeline, preset, device) {
+        return EasyEffectsService.setAutoload(pipeline, preset, device);
+    }
+
+    function removeEffectsAutoload(pipeline, preset, device, route) {
+        return EasyEffectsService.removeAutoload(pipeline, preset, device, route);
+    }
+
+    function saveEffectsPreset(pipeline, preset) {
+        return EasyEffectsService.savePreset(pipeline, preset);
+    }
+
     function effectsStatus() {
         return EasyEffectsService.snapshot();
     }
@@ -210,7 +222,8 @@ Singleton {
             defaultInput: defaults.input,
             output: output,
             input: input,
-            effects: effects
+            effects: effects,
+            applications: applications
         };
     }
 
@@ -262,7 +275,7 @@ Singleton {
     }
 
     function sceneNeedsInventory(scene) {
-        return String(scene?.outputDeviceKey || "").length > 0 || String(scene?.inputDeviceKey || "").length > 0;
+        return String(scene?.outputDeviceKey || "").length > 0 || String(scene?.inputDeviceKey || "").length > 0 || (scene?.applicationMixers?.length || 0) > 0;
     }
 
     function sceneNeedsEffects(scene) {
@@ -665,6 +678,9 @@ Singleton {
         requestDevice: (role, stableKey) => root.setPreferredDevice(role, stableKey)
         requestPreset: (pipeline, preset) => root.loadEffectsPreset(pipeline, preset)
         requestVolume: (role, value) => root.setMasterVolume(role, value)
+        applications: root.applications
+        requestApplicationVolume: (groupKey, value) => root.setApplicationVolume(groupKey, value)
+        requestApplicationMuted: (groupKey, value) => root.setApplicationMuted(groupKey, value)
     }
 
     AudioSceneCoordinator {

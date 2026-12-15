@@ -108,6 +108,41 @@ Canvas {
             ctx.lineTo(8.5 + direction * 1.5, 8.5);
             ctx.lineTo(8.5 - direction * 2.5, 12.5);
             ctx.stroke();
+        } else if (root.name === "home") {
+            ctx.beginPath();
+            ctx.moveTo(2.2, 7.8);
+            ctx.lineTo(8.5, 2.7);
+            ctx.lineTo(14.8, 7.8);
+            ctx.moveTo(4.2, 6.8);
+            ctx.lineTo(4.2, 14.2);
+            ctx.lineTo(12.8, 14.2);
+            ctx.lineTo(12.8, 6.8);
+            ctx.moveTo(7.1, 14.2);
+            ctx.lineTo(7.1, 10.2);
+            ctx.lineTo(9.9, 10.2);
+            ctx.lineTo(9.9, 14.2);
+            ctx.stroke();
+        } else if (root.name === "bookmark") {
+            ctx.beginPath();
+            ctx.moveTo(4.1, 2.5);
+            ctx.lineTo(12.9, 2.5);
+            ctx.lineTo(12.9, 14.5);
+            ctx.lineTo(8.5, 11.3);
+            ctx.lineTo(4.1, 14.5);
+            ctx.closePath();
+            ctx.stroke();
+        } else if (root.name === "download") {
+            ctx.beginPath();
+            ctx.moveTo(8.5, 2.4);
+            ctx.lineTo(8.5, 10.5);
+            ctx.moveTo(5.5, 7.7);
+            ctx.lineTo(8.5, 10.7);
+            ctx.lineTo(11.5, 7.7);
+            ctx.moveTo(3.1, 11.8);
+            ctx.lineTo(3.1, 14.2);
+            ctx.lineTo(13.9, 14.2);
+            ctx.lineTo(13.9, 11.8);
+            ctx.stroke();
         } else if (root.name === "folder") {
             ctx.beginPath();
             ctx.moveTo(2.2, 5.0);

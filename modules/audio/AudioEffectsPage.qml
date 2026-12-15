@@ -2,12 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import qs.components
+import qs.components.menus
 import qs.components.scrolling
 import qs.core
 import qs.services.audio
 import qs.services.notifications
 import "../../services/audio/AudioEffectsPresentationModel.js" as Presentation
 import "../../services/audio/EasyEffectsChainModel.js" as ChainModel
+import "../../services/audio/EasyEffectsControlModel.js" as ControlModel
 import "../../services/audio/EasyEffectsExclusionModel.js" as ExclusionModel
 
 Item {
@@ -24,6 +26,7 @@ Item {
     property string selectedChannel: "left"
     property string selectedOutputPreset: ""
     property string selectedInputPreset: ""
+    property bool devicePresetView: false
     property bool addingEffect: false
     property bool outputPickerOpen: false
     property bool confirmRemove: false
@@ -190,6 +193,10 @@ Item {
     }
 
     function handleEscape() {
+        if (section === "presets" && devicePresetView) {
+            devicePresetView = false;
+            return true;
+        }
         if (outputPickerOpen) {
             outputPickerOpen = false;
             return true;
@@ -215,6 +222,8 @@ Item {
         if (key === Qt.Key_Right)
             return selectPipeline("input");
         if (section === "presets") {
+            if (devicePresetView)
+                return false;
             if (key === Qt.Key_Up)
                 return presetList.moveSelection(-1);
             if (key === Qt.Key_Down)
@@ -406,20 +415,86 @@ Item {
             Layout.fillHeight: true
             clip: true
 
-            AudioPresetList {
-                id: presetList
+            Item {
                 anchors.fill: parent
                 visible: root.section === "presets"
-                effects: root.effects
-                pipeline: root.pipeline
-                selectedPreset: root.selectedPreset
-                onSelectionRequested: preset => {
-                    if (root.pipeline === "input")
-                        root.selectedInputPreset = preset;
-                    else
-                        root.selectedOutputPreset = preset;
+
+                SegmentedPageBar {
+                    id: presetModeBar
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    width: 216
+                    height: 40
+                    controlHeight: 40
+                    cornerRadius: Design.radiusControl
+                    labelPixelSize: Design.typeBody
+                    accentColor: Theme.textSecondary
+                    underlined: true
+                    pages: [
+                        {
+                            id: "library",
+                            label: "Library"
+                        },
+                        {
+                            id: "devices",
+                            label: "Devices"
+                        }
+                    ]
+                    currentPage: root.devicePresetView ? "devices" : "library"
+                    onPageSelected: pageId => root.devicePresetView = pageId === "devices"
                 }
-                onPresetRequested: (targetPipeline, preset) => root.requestPreset(targetPipeline, preset)
+
+                GlyphButton {
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    visible: !root.devicePresetView && root.control.autoloadSupported === true
+                    glyph: "plus"
+                    enabled: root.ready && root.control.autoloadSupported === true
+                    accessibleName: "Save current " + root.pipeline + " effect chain as a preset"
+                    onActivated: savePresetDialog.openWith("")
+                }
+
+                AudioPresetList {
+                    id: presetList
+                    anchors.top: presetModeBar.bottom
+                    anchors.topMargin: Design.space8
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    visible: !root.devicePresetView
+                    effects: root.effects
+                    pipeline: root.pipeline
+                    selectedPreset: root.selectedPreset
+                    onSelectionRequested: preset => {
+                        if (root.pipeline === "input")
+                            root.selectedInputPreset = preset;
+                        else
+                            root.selectedOutputPreset = preset;
+                    }
+                    onPresetRequested: (targetPipeline, preset) => root.requestPreset(targetPipeline, preset)
+                }
+
+                AudioAutoloadList {
+                    anchors.top: presetModeBar.bottom
+                    anchors.topMargin: Design.space8
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    visible: root.devicePresetView
+                    effects: root.effects
+                    pipeline: root.pipeline
+                    nodes: AudioService.nodes
+                    onAssignRequested: (targetPipeline, preset, device) => {
+                        const result = AudioService.setEffectsAutoload(targetPipeline, preset, device);
+                        if (!result.accepted)
+                            NotificationService.showError("Device preset could not be assigned", result.message, AudioPanelService.targetScreenName, "audio-autoload", "Sound");
+                    }
+                    onRemoveRequested: (targetPipeline, preset, device, route) => {
+                        const result = AudioService.removeEffectsAutoload(targetPipeline, preset, device, route);
+                        if (!result.accepted)
+                            NotificationService.showError("Device preset could not be removed", result.message, AudioPanelService.targetScreenName, "audio-autoload", "Sound");
+                    }
+                }
             }
 
             Flickable {
@@ -1193,5 +1268,17 @@ Item {
                 }
             }
         }
+    }
+
+    TextEntryDialog {
+        id: savePresetDialog
+        title: "Save effect preset"
+        message: "Saves the current " + root.pipeline + " chain and all its settings."
+        fieldLabel: "Preset name"
+        placeholderText: "Studio, Speakers, Voice…"
+        maximumLength: 100
+        confirmLabel: "Save"
+        validator: value => ControlModel.presetName(value).length > 0 ? "" : "Use a name without slashes or a leading dot."
+        submitHandler: value => AudioService.saveEffectsPreset(root.pipeline, value)
     }
 }

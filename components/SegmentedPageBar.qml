@@ -10,7 +10,9 @@ FocusScope {
     property real controlHeight: Design.controlHeight
     property real cornerRadius: Design.radiusControl
     property real labelPixelSize: Design.typeLabel
+    property bool underlined: false
     property bool reducedMotion: Design.reducedMotion
+    property bool focusVisible: false
     signal pageSelected(string pageId)
 
     readonly property int currentIndex: pageIndex(currentPage)
@@ -21,12 +23,15 @@ FocusScope {
     Accessible.role: Accessible.PageTabList
     Accessible.name: "Page navigation"
 
+    onActiveFocusChanged: focusVisible = activeFocus
+
     Rectangle {
         anchors.fill: parent
         radius: root.cornerRadius
         color: Theme.surfaceGrouped
         border.width: 1
         border.color: Theme.separatorQuiet
+        visible: !root.underlined
     }
 
     Rectangle {
@@ -38,7 +43,7 @@ FocusScope {
         color: Theme.interactionSelected
         border.width: 1
         border.color: Theme.separator
-        visible: root.pages.length > 0 && root.currentIndex >= 0
+        visible: !root.underlined && root.pages.length > 0 && root.currentIndex >= 0
 
         Behavior on x {
             NumberAnimation {
@@ -52,6 +57,32 @@ FocusScope {
             NumberAnimation {
                 duration: root.reducedMotion ? 0 : Design.motionTravelDuration
                 easing.type: Design.motionStandardEasing
+            }
+        }
+    }
+
+    Rectangle {
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: 1
+        color: Theme.separatorQuiet
+        visible: root.underlined
+    }
+
+    Rectangle {
+        x: Math.max(0, root.currentIndex) * root.segmentWidth + Design.space12
+        anchors.bottom: parent.bottom
+        width: Math.max(0, root.segmentWidth - Design.space24)
+        height: 2
+        radius: 1
+        color: Theme.textPrimary
+        visible: root.underlined && root.currentIndex >= 0
+
+        Behavior on x {
+            NumberAnimation {
+                duration: root.reducedMotion ? 0 : Design.motionTravelDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Design.motionControlCurve
             }
         }
     }
@@ -82,6 +113,7 @@ FocusScope {
                     }
                     radius: Math.max(6, root.cornerRadius - 3)
                     color: segmentHover.hovered && !segment.selected && segment.available ? Theme.interactionHover : "transparent"
+                    visible: !root.underlined
 
                     Behavior on color {
                         ColorAnimation {
@@ -93,7 +125,10 @@ FocusScope {
 
                 Text {
                     anchors.centerIn: parent
+                    width: Math.max(0, segment.width - Design.space24)
                     text: segment.modelData.label
+                    elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignHCenter
                     color: segment.selected ? Theme.textPrimary : segmentHover.hovered && segment.available ? Theme.textSecondary : Theme.textTertiary
                     font.family: Design.fontText
                     font.pixelSize: root.labelPixelSize
@@ -115,7 +150,10 @@ FocusScope {
 
                 TapHandler {
                     enabled: root.enabled && segment.available
-                    onTapped: root.selectIndex(segment.index)
+                    onTapped: {
+                        root.selectIndex(segment.index);
+                        root.focusVisible = false;
+                    }
                 }
             }
         }
@@ -124,18 +162,38 @@ FocusScope {
     Rectangle {
         anchors {
             fill: parent
-            margins: -2
+            margins: root.underlined ? 0 : -2
         }
         radius: root.cornerRadius + 2
         color: "transparent"
-        border.width: root.activeFocus ? 1 : 0
+        border.width: root.activeFocus && root.focusVisible && !root.underlined ? 1 : 0
         border.color: Theme.focusRing
-        opacity: root.activeFocus ? 1 : 0
+        opacity: root.activeFocus && root.focusVisible && !root.underlined ? 1 : 0
 
         Behavior on opacity {
             NumberAnimation {
                 duration: Design.motionStateDuration
                 easing.type: Design.motionStandardEasing
+            }
+        }
+    }
+
+    Rectangle {
+        x: Math.max(0, root.currentIndex) * root.segmentWidth + Design.space4
+        y: Design.space4
+        width: Math.max(0, root.segmentWidth - Design.space8)
+        height: Math.max(0, root.height - Design.space12)
+        radius: root.cornerRadius
+        color: "transparent"
+        border.width: root.activeFocus && root.focusVisible && root.underlined ? 1 : 0
+        border.color: Theme.focusRing
+        opacity: root.activeFocus && root.focusVisible && root.underlined ? 1 : 0
+
+        Behavior on x {
+            NumberAnimation {
+                duration: root.reducedMotion ? 0 : Design.motionTravelDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Design.motionControlCurve
             }
         }
     }
@@ -154,6 +212,7 @@ FocusScope {
             nextIndex = root.lastAvailableIndex();
         else
             return;
+        root.focusVisible = true;
         root.selectIndex(nextIndex);
         event.accepted = true;
     }

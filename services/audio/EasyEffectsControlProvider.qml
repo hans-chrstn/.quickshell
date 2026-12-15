@@ -21,6 +21,11 @@ Item {
             input: [],
             output: []
         })
+    property bool autoloadSupported: false
+    property var autoload: ({
+            input: [],
+            output: []
+        })
     property bool outputRouteSupported: false
     property var outputRoute: ({
             followDefault: false,
@@ -56,6 +61,11 @@ Item {
                 output: []
             });
         exclusions = ({
+                input: [],
+                output: []
+            });
+        autoloadSupported = false;
+        autoload = ({
                 input: [],
                 output: []
             });
@@ -159,13 +169,101 @@ Item {
         });
     }
 
+    function setAutoload(pipeline, preset, device, route) {
+        if (!supported || !inventoryReady || !autoloadSupported || !enabled)
+            return reply(false, "extension-unavailable", "Device preset assignments require the updated EasyEffects service.");
+        if (busy)
+            return reply(false, "busy", "Another EasyEffects control is still active.");
+        const command = ControlModel.autoloadCommand("set", pipeline, preset, device, route);
+        if (!command)
+            return reply(false, "invalid-request", "Choose a preset and an available device.");
+        sequence += 1;
+        busy = true;
+        state = "mutating";
+        operation = {
+            kind: "autoload-set",
+            stage: "mutating-autoload",
+            pipeline: pipeline,
+            preset: preset,
+            device: device,
+            route: ""
+        };
+        if (!request(command)) {
+            fail("request-unavailable", "The device preset could not be assigned.");
+            return reply(false, "request-unavailable", "The device preset could not be assigned.");
+        }
+        return reply(true, "accepted", "", {
+            kind: "autoload-set",
+            pipeline: pipeline
+        });
+    }
+
+    function removeAutoload(pipeline, preset, device, route) {
+        if (!supported || !inventoryReady || !autoloadSupported || !enabled)
+            return reply(false, "extension-unavailable", "Device preset assignments require the updated EasyEffects service.");
+        if (busy)
+            return reply(false, "busy", "Another EasyEffects control is still active.");
+        const command = ControlModel.autoloadCommand("remove", pipeline, preset, device, route);
+        if (!command)
+            return reply(false, "invalid-request", "The device preset assignment is invalid.");
+        sequence += 1;
+        busy = true;
+        state = "mutating";
+        operation = {
+            kind: "autoload-remove",
+            stage: "mutating-autoload",
+            pipeline: pipeline,
+            preset: preset,
+            device: device,
+            route: route
+        };
+        if (!request(command)) {
+            fail("request-unavailable", "The device preset could not be removed.");
+            return reply(false, "request-unavailable", "The device preset could not be removed.");
+        }
+        return reply(true, "accepted", "", {
+            kind: "autoload-remove",
+            pipeline: pipeline
+        });
+    }
+
+    function savePreset(pipeline, preset) {
+        if (!supported || !inventoryReady || !autoloadSupported || !enabled)
+            return reply(false, "extension-unavailable", "Saving presets requires the updated EasyEffects service.");
+        if (busy)
+            return reply(false, "busy", "Another EasyEffects control is still active.");
+        const command = ControlModel.savePresetCommand(pipeline, preset);
+        if (!command)
+            return reply(false, "invalid-request", "Use a preset name without slashes or control characters.");
+        sequence += 1;
+        busy = true;
+        state = "mutating";
+        operation = {
+            kind: "preset-save",
+            stage: "saving-preset",
+            pipeline: pipeline,
+            preset: preset
+        };
+        if (!request(command)) {
+            fail("request-unavailable", "The preset could not be saved.");
+            return reply(false, "request-unavailable", "The preset could not be saved.");
+        }
+        return reply(true, "accepted", "", {
+            kind: "preset-save",
+            pipeline: pipeline,
+            preset: preset
+        });
+    }
+
     function finish(accepted, code, message) {
         const previous = operation;
         const result = reply(accepted, code, message, {
             kind: previous?.kind || "",
             pipeline: previous?.pipeline || "",
             value: previous?.value || "",
-            instance: previous?.expected || ""
+            instance: previous?.expected || "",
+            preset: previous?.preset || "",
+            device: previous?.device || ""
         });
         busy = false;
         operation = null;
@@ -216,8 +314,28 @@ Item {
                 } else {
                     outputRouteSupported = false;
                 }
-                inventoryReady = true;
-                finish(true, "refreshed", "");
+                nextRefresh("autoload-input", "qs_autoload_list:input");
+                return;
+            }
+            if (current.stage === "autoload-input" || current.stage === "autoload-output") {
+                const parsedAutoload = ControlModel.parseAutoloadList(responseText);
+                if (!parsedAutoload.accepted) {
+                    autoloadSupported = false;
+                    inventoryReady = true;
+                    finish(true, "refreshed", "");
+                    return;
+                }
+                const pipeline = current.stage === "autoload-input" ? "input" : "output";
+                autoload = Object.assign({}, autoload, {
+                    [pipeline]: parsedAutoload.items
+                });
+                if (pipeline === "input")
+                    nextRefresh("autoload-output", "qs_autoload_list:output");
+                else {
+                    autoloadSupported = true;
+                    inventoryReady = true;
+                    finish(true, "refreshed", "");
+                }
                 return;
             }
             const listKind = current.stage === "catalog" ? "catalog" : current.stage.startsWith("effects") ? "effects" : "exclusions";
@@ -263,6 +381,45 @@ Item {
             });
             if (!request("qs_output_route"))
                 fail("request-unavailable", "The output route could not be confirmed.");
+            return;
+        }
+        if (current.stage === "mutating-autoload") {
+            const result = ControlModel.parseResponse(responseText);
+            if (!result.accepted || result.code !== "ok") {
+                fail(result.code, "EasyEffects rejected the device preset change.");
+                return;
+            }
+            operation = Object.assign({}, current, {
+                stage: "confirming-autoload"
+            });
+            if (!request("qs_autoload_list:" + current.pipeline))
+                fail("request-unavailable", "The device preset could not be confirmed.");
+            return;
+        }
+        if (current.stage === "saving-preset") {
+            const result = ControlModel.parseResponse(responseText);
+            if (!result.accepted || result.code !== "ok") {
+                fail(result.code, result.code === "preset-exists" ? "A preset with this name already exists." : "EasyEffects could not save the preset.");
+                return;
+            }
+            finish(true, "confirmed", "");
+            return;
+        }
+        if (current.stage === "confirming-autoload") {
+            const parsed = ControlModel.parseAutoloadList(responseText);
+            if (!parsed.accepted) {
+                fail(parsed.code, "EasyEffects returned an invalid device preset list.");
+                return;
+            }
+            const matched = parsed.items.some(item => item.device === current.device && item.preset === current.preset && (current.kind === "autoload-set" || item.route === current.route));
+            if (matched !== (current.kind === "autoload-set")) {
+                fail("mismatch", "EasyEffects did not confirm the device preset change.");
+                return;
+            }
+            autoload = Object.assign({}, autoload, {
+                [current.pipeline]: parsed.items
+            });
+            finish(true, "confirmed", "");
             return;
         }
         if (current.stage === "confirming-route") {

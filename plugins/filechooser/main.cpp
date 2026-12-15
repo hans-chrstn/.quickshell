@@ -1,4 +1,6 @@
 #include "filechooser.hpp"
+#include "portaldialogs.hpp"
+#include "print.hpp"
 
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -14,12 +16,22 @@ int main(int argc, char **argv) {
     }
 
     FileChooserBackend backend(bus);
+    PortalDialogBroker dialogs(bus, &backend);
+    AppChooserAdaptor appChooser(&dialogs, &backend);
+    AccessAdaptor access(&dialogs, &backend);
+    WallpaperAdaptor wallpaper(&dialogs, &backend);
+    AccountAdaptor account(&dialogs, &backend);
+    DynamicLauncherAdaptor dynamicLauncher(&dialogs, &backend);
+    PrintAdaptor print(&dialogs, &backend);
     if (!bus.registerObject("/org/freedesktop/portal/desktop", &backend,
-                            QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllProperties)) {
+                            QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllProperties |
+                                QDBusConnection::ExportAdaptors)) {
         qCritical() << "Cannot register FileChooser object:" << bus.lastError();
         return 1;
     }
-    if (!bus.registerService("org.freedesktop.impl.portal.desktop.inspire")) {
+    const QString service =
+        qEnvironmentVariable("QS_PORTAL_BACKEND_BUS_NAME", "org.freedesktop.impl.portal.desktop.inspire");
+    if (!bus.registerService(service)) {
         qCritical() << "Cannot register FileChooser service:" << bus.lastError();
         return 1;
     }

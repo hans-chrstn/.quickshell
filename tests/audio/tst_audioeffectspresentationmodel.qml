@@ -36,6 +36,25 @@ TestCase {
         verify(!rows[1].active);
     }
 
+    function test_searchKeepsOnlyMatchingPipelinePresets() {
+        const source = [
+            {
+                name: "Studio Voice",
+                active: false
+            },
+            {
+                name: "Quiet Room",
+                active: true
+            },
+            {
+                name: "Music",
+                active: false
+            }
+        ];
+        compare(AudioEffectsPresentationModel.matchingRows(source, "voICE").map(row => row.name), ["Studio Voice"]);
+        compare(AudioEffectsPresentationModel.matchingRows(source, "").length, 3);
+    }
+
     function test_selectionPrefersStableThenActiveThenFirst() {
         const rows = AudioEffectsPresentationModel.rows(effects(), "output");
         compare(AudioEffectsPresentationModel.selectionAfterChange(rows, "Voice"), "Voice");

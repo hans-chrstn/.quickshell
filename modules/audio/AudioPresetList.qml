@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import qs.components
+import qs.components.input
 import qs.components.scrolling
 import qs.core
 import "../../services/audio/AudioEffectsPresentationModel.js" as AudioEffectsPresentationModel
@@ -11,12 +12,20 @@ Item {
     required property var effects
     required property string pipeline
     property string selectedPreset: ""
+    property bool assignmentMode: false
+    property string markedPreset: ""
     signal selectionRequested(string preset)
     signal presetRequested(string pipeline, string preset)
 
-    readonly property var rows: AudioEffectsPresentationModel.rows(effects, pipeline)
+    readonly property var allRows: AudioEffectsPresentationModel.rows(effects, pipeline)
+    readonly property var rows: AudioEffectsPresentationModel.matchingRows(allRows, searchField.text)
     readonly property real rowHeight: 44
     readonly property bool controlsReady: AudioEffectsPresentationModel.controlsReady(effects)
+
+    onRowsChanged: {
+        if (rows.length > 0 && AudioEffectsPresentationModel.indexForName(rows, selectedPreset) < 0)
+            selectionRequested(rows[0].name);
+    }
 
     function moveSelection(step) {
         const preset = AudioEffectsPresentationModel.movedSelection(rows, selectedPreset, step);
@@ -46,10 +55,23 @@ Item {
         return true;
     }
 
+    DecoratedTextField {
+        id: searchField
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 42
+        leadingGlyph: "search"
+        placeholderText: "Find a preset"
+        maximumLength: 96
+        Accessible.name: "Search presets"
+        onAccepted: root.activateSelected()
+    }
+
     Text {
         anchors.centerIn: parent
         visible: root.rows.length === 0
-        text: AudioEffectsPresentationModel.emptyMessage(root.effects, root.pipeline)
+        text: root.allRows.length > 0 && searchField.text.trim().length > 0 ? "No matching presets" : AudioEffectsPresentationModel.emptyMessage(root.effects, root.pipeline)
         color: Theme.textSecondary
         font.family: Design.fontText
         font.pixelSize: Design.typeBody
@@ -58,7 +80,11 @@ Item {
     ListView {
         id: presetList
 
-        anchors.fill: parent
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: searchField.bottom
+        anchors.topMargin: Design.space8
+        anchors.bottom: parent.bottom
         anchors.rightMargin: 9
         visible: root.rows.length > 0
         clip: true
@@ -96,7 +122,7 @@ Item {
                 accessibleName: row.modelData.name + (row.modelData.active ? ", active" : "")
                 onSurfaceActivated: {
                     root.selectionRequested(row.modelData.name);
-                    if (!row.modelData.active)
+                    if (root.assignmentMode || !row.modelData.active)
                         root.presetRequested(root.pipeline, row.modelData.name);
                 }
             }
@@ -132,7 +158,7 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
-                text: row.modelData.active && !row.applying ? "Active" : ""
+                text: row.applying ? "" : root.assignmentMode ? root.markedPreset === row.modelData.name ? "Assigned" : "" : row.modelData.active ? "Active" : ""
                 color: Theme.textSecondary
                 font.family: Design.fontText
                 font.pixelSize: 10

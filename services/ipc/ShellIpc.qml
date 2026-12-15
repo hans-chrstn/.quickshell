@@ -22,6 +22,7 @@ import qs.services.notifications
 import qs.services.osd
 import qs.services.jobs
 import qs.services.power
+import qs.services.portal
 import qs.services.session
 import qs.services.settings
 import qs.services.time
@@ -54,6 +55,13 @@ IpcHandler {
             targetScreenName: ScreenPickerService.targetScreenName,
             regionMode: ScreenPickerService.regionMode
         });
+    }
+    function portalPreview(kind: string, screenName: string): bool {
+        return PortalDialogService.preview(kind, screenName);
+    }
+    function portalPreviewClose(): void {
+        if (PortalDialogService.active && PortalDialogService.requestSocket === null)
+            PortalDialogService.cancel();
     }
 
     function launcher(): void {
@@ -359,6 +367,15 @@ IpcHandler {
     }
     function audioEffectsSetOutputRoute(value: string): string {
         return JsonFormat.stringify(AudioService.setEffectsOutputRoute(value));
+    }
+    function audioEffectsSavePreset(pipeline: string, preset: string): string {
+        return JsonFormat.stringify(AudioService.saveEffectsPreset(pipeline, preset));
+    }
+    function audioEffectsAssignPreset(pipeline: string, preset: string, device: string): string {
+        return JsonFormat.stringify(AudioService.setEffectsAutoload(pipeline, preset, device));
+    }
+    function audioEffectsRemovePresetAssignment(pipeline: string, preset: string, device: string, route: string): string {
+        return JsonFormat.stringify(AudioService.removeEffectsAutoload(pipeline, preset, device, route));
     }
     function audioEffectsSelectSection(section: string): bool {
         return AudioPanelService.selectEffectsSection(section);

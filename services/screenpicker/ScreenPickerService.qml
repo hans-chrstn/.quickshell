@@ -39,7 +39,10 @@ Singleton {
         request = parsed;
         closing = false;
         rememberChoice = !!parsed.allowToken;
-        targetScreenName = ScreenService.resolve("");
+        const allowedScreens = parsed.outputs.map(output => output.name).filter(name => Quickshell.screens.some(screen => screen.name === name));
+        const preferred = allowedScreens.includes(parsed.initiatingOutput) ? parsed.initiatingOutput : allowedScreens.length === 1 ? allowedScreens[0] : "";
+        const fallback = ScreenService.resolve(preferred);
+        targetScreenName = allowedScreens.length > 0 && !allowedScreens.includes(fallback) ? allowedScreens[0] : fallback;
         regionScreenName = "";
         regionMode = false;
     }
@@ -55,7 +58,8 @@ Singleton {
                         height: screen.height
                     })),
             windows: [],
-            allowToken: false
+            allowToken: false,
+            initiatingOutput: screenName || ""
         };
         rememberChoice = false;
         closing = false;

@@ -21,7 +21,7 @@ PanelWindow {
     anchors.right: true
 
     implicitHeight: island.maximumExpandedHeight + 24
-    exclusiveZone: 0
+    exclusiveZone: Design.windowEdgeReserve
     color: "transparent"
     aboveWindows: true
     focusable: island.keyboardRequested

@@ -35,6 +35,13 @@ function rows(effects, pipeline) {
             }));
 }
 
+function matchingRows(presetRows, query) {
+    const needle = text(query).trim().toLocaleLowerCase();
+    if (needle.length === 0)
+        return Array.isArray(presetRows) ? presetRows : [];
+    return (Array.isArray(presetRows) ? presetRows : []).filter(row => text(row?.name).toLocaleLowerCase().includes(needle));
+}
+
 function indexForName(presetRows, presetName) {
     const name = text(presetName);
     return (Array.isArray(presetRows) ? presetRows : []).findIndex(row => row.name === name);

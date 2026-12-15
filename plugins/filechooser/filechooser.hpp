@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusContext>
 #include <QDBusMessage>
@@ -43,6 +44,13 @@ Q_DECLARE_METATYPE(PortalFilter)
 Q_DECLARE_METATYPE(PortalChoiceItem)
 Q_DECLARE_METATYPE(PortalChoice)
 Q_DECLARE_METATYPE(PortalChoiceResult)
+
+QDBusArgument &operator<<(QDBusArgument &argument, const PortalChoiceItem &value);
+const QDBusArgument &operator>>(const QDBusArgument &argument, PortalChoiceItem &value);
+QDBusArgument &operator<<(QDBusArgument &argument, const PortalChoice &value);
+const QDBusArgument &operator>>(const QDBusArgument &argument, PortalChoice &value);
+QDBusArgument &operator<<(QDBusArgument &argument, const PortalChoiceResult &value);
+const QDBusArgument &operator>>(const QDBusArgument &argument, PortalChoiceResult &value);
 
 class PortalRequest : public QObject {
     Q_OBJECT

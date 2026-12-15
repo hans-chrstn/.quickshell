@@ -99,6 +99,30 @@ in
             "inspire"
             "gtk"
           ];
+          common."org.freedesktop.impl.portal.AppChooser" = [
+            "inspire"
+            "gtk"
+          ];
+          common."org.freedesktop.impl.portal.Access" = [
+            "inspire"
+            "gtk"
+          ];
+          common."org.freedesktop.impl.portal.Wallpaper" = [
+            "inspire"
+            "gtk"
+          ];
+          common."org.freedesktop.impl.portal.Account" = [
+            "inspire"
+            "gtk"
+          ];
+          common."org.freedesktop.impl.portal.DynamicLauncher" = [
+            "inspire"
+            "gtk"
+          ];
+          common."org.freedesktop.impl.portal.Print" = [
+            "inspire"
+            "gtk"
+          ];
           hyprland."org.freedesktop.impl.portal.FileChooser" = [
             "inspire"
             "gtk"
@@ -112,6 +136,30 @@ in
             "gtk"
           ];
           hyprland."org.freedesktop.impl.portal.FileChooser.SaveFiles" = lib.mkForce [
+            "inspire"
+            "gtk"
+          ];
+          hyprland."org.freedesktop.impl.portal.AppChooser" = [
+            "inspire"
+            "gtk"
+          ];
+          hyprland."org.freedesktop.impl.portal.Access" = [
+            "inspire"
+            "gtk"
+          ];
+          hyprland."org.freedesktop.impl.portal.Wallpaper" = [
+            "inspire"
+            "gtk"
+          ];
+          hyprland."org.freedesktop.impl.portal.Account" = [
+            "inspire"
+            "gtk"
+          ];
+          hyprland."org.freedesktop.impl.portal.DynamicLauncher" = [
+            "inspire"
+            "gtk"
+          ];
+          hyprland."org.freedesktop.impl.portal.Print" = [
             "inspire"
             "gtk"
           ];

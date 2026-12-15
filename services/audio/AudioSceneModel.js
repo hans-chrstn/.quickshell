@@ -29,6 +29,39 @@ function safeCeiling(value) {
     return Number.isFinite(ceiling) ? Math.max(0, Math.min(1.5, ceiling)) : null;
 }
 
+function applicationMixers(values) {
+    const seen = new Set();
+    const rows = [];
+    for (const value of Array.isArray(values) ? values : []) {
+        if (rows.length >= 32)
+            break;
+        const groupKey = text(value?.groupKey).trim().slice(0, 256);
+        if (!/^(playback|recording)-stream:[^\u0000-\u001f\u007f]+$/.test(groupKey) || seen.has(groupKey))
+            continue;
+        const volume = safeCeiling(value?.volume);
+        const muted = typeof value?.muted === "boolean" ? value.muted : null;
+        if (volume === null && muted === null)
+            continue;
+        seen.add(groupKey);
+        rows.push({
+            groupKey: groupKey,
+            volume: volume,
+            muted: muted
+        });
+    }
+    return rows.sort((left, right) => left.groupKey.localeCompare(right.groupKey));
+}
+
+function capturedMixers(applications) {
+    const source = applications || ({});
+    const groups = (Array.isArray(source.playing) ? source.playing : []).concat(Array.isArray(source.recording) ? source.recording : []);
+    return applicationMixers(groups.filter(group => group?.ready === true && text(group.applicationKey).length > 0).map(group => ({
+                groupKey: group.key,
+                volume: group.mixedVolume ? null : group.volume,
+                muted: group.mixedMute ? null : group.muted
+            })));
+}
+
 function normalizedScene(value) {
     const name = sceneName(value?.name);
     const id = sceneId(value?.id);
@@ -42,7 +75,8 @@ function normalizedScene(value) {
         outputDeviceKey: deviceKey(value?.outputDeviceKey, "output"),
         inputDeviceKey: deviceKey(value?.inputDeviceKey, "input"),
         outputCeiling: safeCeiling(value?.outputCeiling),
-        inputCeiling: safeCeiling(value?.inputCeiling)
+        inputCeiling: safeCeiling(value?.inputCeiling),
+        applicationMixers: applicationMixers(value?.applicationMixers)
     };
 }
 
@@ -116,7 +150,8 @@ function capture(nameValue, context, existingScenes, seed) {
         outputDeviceKey: defaultKey(context?.defaultOutput, "output"),
         inputDeviceKey: defaultKey(context?.defaultInput, "input"),
         outputCeiling: context?.output?.available === true ? context.output.volume : null,
-        inputCeiling: context?.input?.available === true ? context.input.volume : null
+        inputCeiling: context?.input?.available === true ? context.input.volume : null,
+        applicationMixers: capturedMixers(context?.applications)
     });
     return {
         accepted: true,
@@ -155,6 +190,7 @@ function applyPlan(sceneValue, context) {
     appendPresetStep(steps, issues, "input", scene.inputPreset, effects);
     appendCeilingStep(steps, "output", scene.outputCeiling);
     appendCeilingStep(steps, "input", scene.inputCeiling);
+    appendApplicationSteps(steps, scene.applicationMixers, context?.applications);
     if (issues.length > 0)
         return {
             accepted: false,
@@ -172,6 +208,28 @@ function applyPlan(sceneValue, context) {
         scene: scene,
         steps: steps
     };
+}
+
+function appendApplicationSteps(steps, mixers, applications) {
+    const source = applications || ({});
+    const groups = (Array.isArray(source.playing) ? source.playing : []).concat(Array.isArray(source.recording) ? source.recording : []);
+    for (const mixer of mixers) {
+        const group = groups.find(value => value?.key === mixer.groupKey && value?.ready === true);
+        if (!group)
+            continue;
+        if (mixer.volume !== null && group.capabilities?.volumeWrite === true && Number.isFinite(Number(group.volume)) && Math.abs(Number(group.volume) - mixer.volume) > 0.005)
+            steps.push({
+                kind: "application-volume",
+                groupKey: mixer.groupKey,
+                value: mixer.volume
+            });
+        if (mixer.muted !== null && group.capabilities?.muteWrite === true && typeof group.muted === "boolean" && group.muted !== mixer.muted)
+            steps.push({
+                kind: "application-mute",
+                groupKey: mixer.groupKey,
+                value: mixer.muted
+            });
+    }
 }
 
 function appendDeviceStep(steps, issues, role, stableKey, nodes, currentDefault) {

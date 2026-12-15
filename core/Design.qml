@@ -12,6 +12,7 @@ Singleton {
     readonly property int typeDisplay: 22
     readonly property int typeTitle: 17
     readonly property int typeBody: 13
+    readonly property int typeDialogBody: 15
     readonly property int typeNotificationTitle: 15
     readonly property int typeNotificationBody: 13
     readonly property int typeData: 12
@@ -108,6 +109,7 @@ Singleton {
     readonly property int controlRailItemGap: 9
     readonly property int controlRailOuterGap: 12
     readonly property int controlRailEdgeWidth: 9
+    readonly property int windowEdgeReserve: 20
     readonly property int controlRailSelectionDuration: motionDuration(250)
     readonly property int controlRailSelectionStretchLimit: 28
     readonly property real controlRailSelectionStretchFactor: 0.22

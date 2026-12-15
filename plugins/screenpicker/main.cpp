@@ -1,18 +1,21 @@
 #include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocalSocket>
 #include <QProcess>
 #include <QStringList>
+#include <QTemporaryDir>
 #include <QTextStream>
+#include <QUrl>
 
 namespace {
 QJsonArray outputs() {
     QJsonArray result;
     QString value = qEnvironmentVariable("XDPH_OUTPUT_SHARING_LIST");
-    while (!value.isEmpty()) {
+    while (!value.isEmpty() && result.size() < 12) {
         const auto colon = value.indexOf(':');
         if (colon < 0)
             break;
@@ -69,6 +72,69 @@ QJsonArray windows() {
     return result;
 }
 
+QJsonDocument hyprlandQuery(const QString &name) {
+    QProcess process;
+    process.start("hyprctl", {name, "-j"});
+    if (!process.waitForStarted(700) || !process.waitForFinished(700) || process.exitCode() != 0)
+        return {};
+    return QJsonDocument::fromJson(process.readAllStandardOutput());
+}
+
+QString initiatingOutput(const QJsonArray &allowedOutputs) {
+    const QJsonDocument activeWindow = hyprlandQuery("activewindow");
+    const QJsonDocument monitors = hyprlandQuery("monitors");
+    const int monitorId = activeWindow.object().value("monitor").toInt(-1);
+    if (!monitors.isArray())
+        return {};
+    const auto allowedName = [&](const QJsonObject &monitor) -> QString {
+        const QString name = monitor.value("name").toString();
+        for (const auto &output : allowedOutputs) {
+            if (output.toObject().value("name").toString() == name)
+                return name;
+        }
+        return {};
+    };
+    for (const auto &entry : monitors.array()) {
+        const QJsonObject monitor = entry.toObject();
+        if (monitorId >= 0 && monitor.value("id").toInt(-1) == monitorId) {
+            const QString name = allowedName(monitor);
+            if (!name.isEmpty())
+                return name;
+        }
+    }
+    const QJsonObject cursor = hyprlandQuery("cursorpos").object();
+    const int cursorX = cursor.value("x").toInt(-1);
+    const int cursorY = cursor.value("y").toInt(-1);
+    for (const auto &entry : monitors.array()) {
+        const QJsonObject monitor = entry.toObject();
+        const int x = monitor.value("x").toInt();
+        const int y = monitor.value("y").toInt();
+        if (cursorX < x || cursorY < y || cursorX >= x + monitor.value("width").toInt() ||
+            cursorY >= y + monitor.value("height").toInt())
+            continue;
+        return allowedName(monitor);
+    }
+    return {};
+}
+
+QJsonArray withPreviews(const QJsonArray &allowedOutputs, const QString &directory) {
+    QJsonArray result;
+    const QString grim = qEnvironmentVariable("QS_GRIM_PATH", "grim");
+    int index = 0;
+    for (const auto &entry : allowedOutputs) {
+        QJsonObject output = entry.toObject();
+        const QString name = output.value("name").toString();
+        const QString file = directory + QString("/display-%1.jpg").arg(index++);
+        QProcess capture;
+        capture.start(grim, {"-o", name, "-s", "0.25", "-t", "jpeg", "-q", "70", file});
+        if (capture.waitForStarted(500) && capture.waitForFinished(1200) && capture.exitCode() == 0 &&
+            QFileInfo(file).size() > 0)
+            output.insert("preview", QUrl::fromLocalFile(file).toString());
+        result.append(output);
+    }
+    return result;
+}
+
 int fallback(const QStringList &arguments) {
     const QString binary = qEnvironmentVariable("QS_SCREEN_PICKER_FALLBACK");
     if (binary.isEmpty())
@@ -80,7 +146,7 @@ int fallback(const QStringList &arguments) {
     QTextStream(stdout) << QString::fromUtf8(process.readAllStandardOutput());
     return process.exitCode();
 }
-} // namespace
+}
 
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
@@ -97,8 +163,16 @@ int main(int argc, char **argv) {
     if (!socket.waitForConnected(2000))
         return fallback(arguments);
 
+    const QString originOutput = initiatingOutput(allowedOutputs);
+    QTemporaryDir previewDirectory;
+    const QJsonArray displayOutputs =
+        previewDirectory.isValid() ? withPreviews(allowedOutputs, previewDirectory.path()) : allowedOutputs;
+
     const bool allowToken = arguments.contains("--allow-token");
-    const QJsonObject request{{"outputs", allowedOutputs}, {"windows", allowedWindows}, {"allowToken", allowToken}};
+    const QJsonObject request{{"outputs", displayOutputs},
+                              {"windows", allowedWindows},
+                              {"allowToken", allowToken},
+                              {"initiatingOutput", originOutput}};
     socket.write(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n');
     if (!socket.waitForBytesWritten(2000))
         return fallback(arguments);

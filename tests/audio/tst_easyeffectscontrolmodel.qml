@@ -46,4 +46,32 @@ TestCase {
         compare(Control.parseOutputRoute("error:invalid-command").accepted, false);
         compare(Control.parseOutputRoute("ok:2:device").accepted, false);
     }
+
+    function test_devicePresetCommandsAndBoundedList() {
+        compare(Control.autoloadCommand("set", "output", "Music", "alsa_output.usb-USB Audio"), "qs_autoload_set:output:Music:alsa_output.usb-USB%20Audio");
+        compare(Control.autoloadCommand("set", "output", "Music (Desk)", "sink"), "qs_autoload_set:output:Music%20(Desk):sink");
+        compare(Control.autoloadCommand("remove", "input", "Voice", "alsa_input.Mic", "Analog Stereo"), "qs_autoload_remove:input:Voice:alsa_input.Mic:Analog%20Stereo");
+        compare(Control.autoloadCommand("set", "output", "../bad", "sink"), "");
+        compare(Control.savePresetCommand("output", "Music (Desk)"), "qs_preset_save:output:Music%20(Desk)");
+        compare(Control.savePresetCommand("output", ".hidden"), "");
+        const encoded = encodeURIComponent(JSON.stringify([
+            {
+                device: "sink",
+                "device-description": "Speakers",
+                "device-profile": "Analog Stereo",
+                "preset-name": "Music"
+            }
+        ]));
+        const parsed = Control.parseAutoloadList("ok:" + encoded);
+        verify(parsed.accepted);
+        compare(parsed.items, [
+            {
+                device: "sink",
+                description: "Speakers",
+                route: "Analog Stereo",
+                preset: "Music"
+            }
+        ]);
+        verify(!Control.parseAutoloadList("ok:%GG").accepted);
+    }
 }

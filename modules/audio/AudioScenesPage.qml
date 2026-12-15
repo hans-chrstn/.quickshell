@@ -172,7 +172,7 @@ Item {
         id: captureDialog
 
         title: "Save Audio Scene"
-        message: "Capture the current devices, effects, and safe volume levels."
+        message: "Saves devices, app levels, and EasyEffects preset choices. Save any effect edits as a preset first."
         fieldLabel: "Scene name"
         placeholderText: "Night, Meeting, Studio…"
         maximumLength: 64
