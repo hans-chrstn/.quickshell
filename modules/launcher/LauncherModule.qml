@@ -6,6 +6,7 @@ import qs.core
 import qs.components
 import qs.components.scrolling
 import qs.services.launcher
+import qs.services.config
 
 Item {
     id: root
@@ -86,7 +87,7 @@ Item {
                         anchors.fill: parent
                         verticalAlignment: Text.AlignVCenter
                         visible: searchInput.text.length === 0
-                        text: "Search applications"
+                        text: "Apps · " + ConfigService.launcherCommandPrefix + " command · " + ConfigService.launcherWebPrefix + " web"
                         color: Theme.textSecondary
                         opacity: 0.62
                         font: searchInput.font
@@ -94,7 +95,7 @@ Item {
                 }
 
                 Text {
-                    text: LauncherService.results.length + " apps"
+                    text: LauncherService.results.length + " results"
                     color: Theme.textSecondary
                     font.family: Design.fontText
                     font.pixelSize: 11
@@ -212,7 +213,7 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     visible: LauncherService.results.length === 0
-                    text: "No applications found"
+                    text: "No results"
                     color: Theme.textSecondary
                     font.family: Design.fontText
                     font.pixelSize: 13

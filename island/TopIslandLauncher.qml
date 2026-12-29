@@ -1,18 +1,41 @@
 import QtQuick
+import Quickshell.Io
 import qs.components
 import qs.core
 import qs.services.launcher
+import "../components" as LocalComponents
 
 FocusScope {
     id: root
 
+    required property string screenName
     property bool expanded: false
     property var actionResult: null
     property real actionY: 0
+    property bool initialRows: LauncherService.query.length === 0
     readonly property var results: LauncherService.results
     readonly property var selectedResult: LauncherService.selectedIndex >= 0 && LauncherService.selectedIndex < results.length ? results[LauncherService.selectedIndex] : null
 
     focus: true
+
+    IpcHandler {
+        target: "launcher-view-" + root.screenName
+
+        function status(): string {
+            return JSON.stringify({
+                query: LauncherService.query,
+                count: resultList.count,
+                contentY: resultList.contentY,
+                contentHeight: resultList.contentHeight,
+                height: resultList.height
+            });
+        }
+
+        function scrollTo(y: real): bool {
+            resultList.contentY = Math.max(0, Math.min(y, resultList.contentHeight - resultList.height));
+            return true;
+        }
+    }
 
     function openActions(id, preferredY) {
         const result = results.find(entry => entry.id === id);
@@ -23,6 +46,14 @@ FocusScope {
     }
 
     onResultsChanged: actionResult = null
+
+    Connections {
+        target: LauncherService
+        function onQueryChanged() {
+            if (LauncherService.query.length > 0)
+                root.initialRows = false;
+        }
+    }
 
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape && actionResult) {
@@ -56,8 +87,8 @@ FocusScope {
             x: searchGlyph.x + searchGlyph.width + Design.space12
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - x - Design.space12
-            text: LauncherService.query || "Search apps"
-            color: LauncherService.query ? Theme.textPrimary : Theme.textTertiary
+            text: LauncherService.query
+            color: Theme.textPrimary
             font.family: Design.fontText
             font.pixelSize: Design.typeBody
             elide: Text.ElideRight
@@ -91,7 +122,7 @@ FocusScope {
         id: resultList
         x: Design.space16
         y: searchField.y + searchField.height + Design.space8
-        width: root.expanded && root.results.length > 0 ? Math.round((root.width - 44) * 0.51) : root.width - Design.space16 * 2
+        width: root.expanded ? Math.round((root.width - 44) * 0.51) : root.width - Design.space16 * 2
         height: Math.max(0, root.height - y - Design.space16)
         model: root.results
         spacing: Design.space6
@@ -109,6 +140,7 @@ FocusScope {
             resultIndex: index
             selected: LauncherService.selectedIndex === index
             expandedLayout: root.expanded
+            animateEntrance: root.initialRows && LauncherService.query.length === 0
             onActivated: id => LauncherService.executeResult(id)
             onActionsRequested: id => root.openActions(id, mapToItem(root, 0, height).y)
             onSelectionRequested: index => LauncherService.selectedIndex = index
@@ -132,13 +164,38 @@ FocusScope {
         height: Math.min(resultList.height, root.selectedResult?.actions?.length > 0 ? 275 : 220)
         clip: true
 
-        AppIcon {
+        Item {
             id: detailIcon
             x: Design.space16
             y: Design.space20
-            name: root.selectedResult?.title || ""
-            icon: root.selectedResult?.icon || ""
-            iconSize: Design.launcherDetailIconSize
+            width: Design.launcherDetailIconSize
+            height: width
+
+            AppIcon {
+                anchors.centerIn: parent
+                visible: root.selectedResult?.kind === "desktop-app" || root.selectedResult?.kind === "running-window"
+                name: root.selectedResult?.title || ""
+                icon: root.selectedResult?.icon || ""
+                iconSize: Design.launcherDetailIconSize
+                animateLoad: false
+            }
+
+            IslandGlyph {
+                anchors.centerIn: parent
+                visible: root.selectedResult?.kind !== "desktop-app" && root.selectedResult?.kind !== "running-window"
+                width: 32
+                height: 32
+                name: root.selectedResult?.glyph || "launch"
+                glyphColor: Theme.textPrimary
+            }
+        }
+
+        LocalComponents.WindowLocationPreview {
+            visible: (root.selectedResult?.kind === "running-window" || root.selectedResult?.kind === "workspace-context") && Boolean(root.selectedResult?.preview)
+            preview: root.selectedResult?.preview || null
+            x: parent.width - width - Design.space16
+            y: Design.space20
+            Accessible.name: root.selectedResult?.kind === "workspace-context" ? "Saved window arrangement" : "Window position on " + (root.selectedResult?.subtitle || "screen")
         }
 
         Text {
@@ -190,9 +247,9 @@ FocusScope {
             y: parent.height - height - Design.space20
             width: Design.launcherPrimaryActionSize
             height: Design.launcherPrimaryActionSize
-            glyph: "launch"
+            glyph: root.selectedResult?.kind === "running-window" ? "window" : "launch"
             glyphSize: 18
-            accessibleName: "Launch " + (root.selectedResult?.title || "application")
+            accessibleName: (root.selectedResult?.kind === "command" ? "Run " : root.selectedResult?.kind === "web-search" ? "Search " : root.selectedResult?.kind === "running-window" ? "Switch to " : "Open ") + (root.selectedResult?.title || "result")
             onActivated: LauncherService.executeResult(root.selectedResult.id)
         }
 
@@ -263,7 +320,7 @@ FocusScope {
         visible: root.results.length === 0
         anchors.horizontalCenter: resultList.horizontalCenter
         y: emptyGlyph.y + emptyGlyph.height + Design.space6
-        text: LauncherService.query ? "No matching apps" : "No applications"
+        text: LauncherService.query ? "No results" : "No applications"
         color: Theme.textSecondary
         font.family: Design.fontText
         font.pixelSize: Design.typeLabel

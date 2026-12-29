@@ -112,6 +112,14 @@ Singleton {
         return providerLoader.item?.savePreset(pipeline, preset) || rejection("provider-unloaded", "Open the Effects page before saving a preset.");
     }
 
+    function effectAction(pipeline, instance, action) {
+        return providerLoader.item?.effectAction(pipeline, instance, action) || rejection("provider-unloaded", "Open the Effects page before using effect actions.");
+    }
+
+    function effectFile(pipeline, instance, action, path) {
+        return providerLoader.item?.effectFile(pipeline, instance, action, path) || rejection("provider-unloaded", "Open the Effects page before using effect files.");
+    }
+
     function rejection(code, message) {
         return {
             accepted: false,
@@ -165,6 +173,8 @@ Singleton {
                         device: ""
                     },
                     autoloadSupported: false,
+                    effectActionsSupported: false,
+                    effectFilesSupported: false,
                     autoload: {
                         input: [],
                         output: []

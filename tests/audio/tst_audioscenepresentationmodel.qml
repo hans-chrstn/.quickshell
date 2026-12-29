@@ -28,7 +28,7 @@ TestCase {
         const rows = AudioScenePresentationModel.rows(scenes);
         compare(rows.length, 2);
         compare(rows[0].id, "studio");
-        compare(rows[0].summary, "Music output  ·  Voice input  ·  80% / 55%");
+        compare(rows[0].summary, "Both effect chains  ·  Output 80%  ·  Input 55%");
         compare(rows[1].summary, "Saved devices");
     }
 

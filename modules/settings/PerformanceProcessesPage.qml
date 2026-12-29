@@ -13,52 +13,93 @@ Item {
 
     readonly property var selected: ProcessAnalyticsService.selectedProcess
 
-    Component.onCompleted: ProcessAnalyticsService.acquire()
-    Component.onDestruction: ProcessAnalyticsService.release()
+    Component.onCompleted: {
+        ProcessAnalyticsService.acquire();
+        SystemMetricsService.acquire();
+    }
+    Component.onDestruction: {
+        ProcessAnalyticsService.release();
+        SystemMetricsService.release();
+    }
 
     ColumnLayout {
         anchors.fill: parent
         spacing: Design.space12
 
-        RowLayout {
+        SettingSection {
             Layout.fillWidth: true
-            spacing: Design.space8
+            heading: "System"
+            sectionContent: RowLayout {
+                spacing: Design.space12
 
-            Text {
-                Layout.fillWidth: true
-                text: root.selected?.name || (ProcessAnalyticsService.available ? "Process ended" : "Reading processes")
-                color: Theme.textPrimary
-                font.family: Design.fontText
-                font.pixelSize: Design.typeTitle
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-            }
+                MetricTrend {
+                    Layout.fillWidth: true
+                    graphHeight: 36
+                    samples: SystemMetricsService.cpuHistory
+                    label: "CPU"
+                    valueText: SystemMetricsService.cpuPercent >= 0 ? SystemMetricsService.cpuPercent.toFixed(1) + "%" : "—"
+                }
 
-            Text {
-                text: root.selected ? "PID " + root.selected.pid : ""
-                color: Theme.textSecondary
-                font.family: Design.fontMono
-                font.pixelSize: Design.typeData
+                MetricTrend {
+                    Layout.fillWidth: true
+                    graphHeight: 36
+                    samples: SystemMetricsService.memoryHistory
+                    label: "Memory"
+                    valueText: SystemMetricsService.available ? (SystemMetricsService.memoryUsedKiB / 1048576).toFixed(1) + " GiB" : "—"
+                    lineColor: Theme.textSecondary
+                }
             }
         }
 
-        RowLayout {
+        SettingSection {
             Layout.fillWidth: true
-            spacing: Design.space20
+            heading: "Selected process"
+            sectionContent: ColumnLayout {
+                spacing: Design.space8
 
-            MetricTrend {
-                Layout.fillWidth: true
-                samples: ProcessAnalyticsService.cpuHistory
-                label: "CPU now"
-                valueText: root.selected ? root.selected.cpuPercent.toFixed(1) + "%" : "—"
-            }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Design.space8
 
-            MetricTrend {
-                Layout.fillWidth: true
-                samples: ProcessAnalyticsService.memoryHistory
-                label: "Memory"
-                valueText: root.selected ? (root.selected.rssKiB / 1024).toFixed(0) + " MiB" : "—"
-                lineColor: Theme.textSecondary
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.selected?.name || (ProcessAnalyticsService.available ? "Process ended" : "Reading processes")
+                        color: Theme.textPrimary
+                        font.family: Design.fontText
+                        font.pixelSize: Design.typeBody
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+
+                    Text {
+                        text: root.selected ? "PID " + root.selected.pid : ""
+                        color: Theme.textSecondary
+                        font.family: Design.fontMono
+                        font.pixelSize: Design.typeData
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Design.space12
+
+                    MetricTrend {
+                        Layout.fillWidth: true
+                        graphHeight: 36
+                        samples: ProcessAnalyticsService.cpuHistory
+                        label: "CPU"
+                        valueText: root.selected ? root.selected.cpuPercent.toFixed(1) + "%" : "—"
+                    }
+
+                    MetricTrend {
+                        Layout.fillWidth: true
+                        graphHeight: 36
+                        samples: ProcessAnalyticsService.memoryHistory
+                        label: "Memory"
+                        valueText: root.selected ? (root.selected.rssKiB / 1024).toFixed(0) + " MiB" : "—"
+                        lineColor: Theme.textSecondary
+                    }
+                }
             }
         }
 

@@ -12,6 +12,7 @@ QtObject {
     required property var requestDevice
     required property var requestPreset
     required property var requestVolume
+    property var requestMuted: null
     required property var applications
     required property var requestApplicationVolume
     required property var requestApplicationMuted
@@ -41,7 +42,7 @@ QtObject {
         if (busy || !step || Number(token) <= 0)
             return false;
         const kind = String(step.kind || "");
-        if (kind !== "device" && kind !== "preset" && kind !== "ceiling" && kind !== "volume" && kind !== "application-volume" && kind !== "application-mute")
+        if (kind !== "device" && kind !== "preset" && kind !== "ceiling" && kind !== "volume" && kind !== "mute" && kind !== "application-volume" && kind !== "application-mute")
             return false;
         busy = true;
         operation = {
@@ -52,7 +53,7 @@ QtObject {
             stableKey: String(step.stableKey || ""),
             preset: String(step.preset || ""),
             groupKey: String(step.groupKey || ""),
-            value: kind === "application-mute" ? step.value === true : Number(step.value),
+            value: kind === "application-mute" || kind === "mute" ? step.value === true : Number(step.value),
             rollingBack: rollingBack === true,
             mutationAccepted: false,
             requestSequence: 0,
@@ -64,6 +65,8 @@ QtObject {
             startPreset();
         else if (kind === "application-volume" || kind === "application-mute")
             startApplication();
+        else if (kind === "mute")
+            startMute();
         else
             startVolume();
         return true;
@@ -137,6 +140,52 @@ QtObject {
         });
         operationTimeout.restart();
         reconcileVolume();
+    }
+
+    function startMute() {
+        const state = stateForRole(operation.role);
+        if (state?.available !== true || typeof state.muted !== "boolean") {
+            deferFailure("mute-unavailable", "The saved mute state is unavailable.", false);
+            return;
+        }
+        if (state.muted === operation.value) {
+            deferCompletion(false, null);
+            return;
+        }
+        const rollbackStep = operation.rollingBack ? null : {
+            kind: "mute",
+            role: operation.role,
+            value: state.muted
+        };
+        operation = Object.assign({}, operation, {
+            rollbackStep: rollbackStep
+        });
+        const result = typeof requestMuted === "function" ? requestMuted(operation.role, operation.value) : null;
+        if (!acceptedResult(result)) {
+            deferFailure(String(result?.code || "mute-failed"), String(result?.message || "The mute state could not be changed."), false);
+            return;
+        }
+        if (result.code === "unchanged") {
+            deferCompletion(false, null);
+            return;
+        }
+        operation = Object.assign({}, operation, {
+            mutationAccepted: true,
+            requestSequence: Number(result.sequence) || 0
+        });
+        operationTimeout.restart();
+        reconcileMute();
+    }
+
+    function reconcileMute() {
+        if (!busy || operation?.kind !== "mute" || !operation.mutationAccepted)
+            return;
+        const pending = pendingForRole(operation.role);
+        if (pending?.active === true)
+            return;
+        const state = stateForRole(operation.role);
+        if (state?.available === true && state.muted === operation.value)
+            finishCompleted(true, operation.rollbackStep);
     }
 
     function applicationGroup() {
@@ -277,10 +326,22 @@ QtObject {
 
     onOutputSelectionChanged: reconcileDevice()
     onInputSelectionChanged: reconcileDevice()
-    onOutputStateChanged: reconcileVolume()
-    onInputStateChanged: reconcileVolume()
-    onOutputPendingChanged: reconcileVolume()
-    onInputPendingChanged: reconcileVolume()
+    onOutputStateChanged: {
+        reconcileVolume();
+        reconcileMute();
+    }
+    onInputStateChanged: {
+        reconcileVolume();
+        reconcileMute();
+    }
+    onOutputPendingChanged: {
+        reconcileVolume();
+        reconcileMute();
+    }
+    onInputPendingChanged: {
+        reconcileVolume();
+        reconcileMute();
+    }
     onApplicationsChanged: reconcileApplication()
 
     property Timer operationTimeout: Timer {

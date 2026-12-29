@@ -9,8 +9,10 @@ Item {
     required property int resultIndex
     property bool selected: false
     property bool expandedLayout: false
+    property bool animateEntrance: false
+    property bool readyForStateMotion: false
     readonly property bool actionsAvailable: result.actions?.length > 0
-    property real reveal: 0
+    property real reveal: animateEntrance ? 0 : 1
 
     signal activated(string id)
     signal actionsRequested(string id)
@@ -21,7 +23,11 @@ Item {
     scale: Design.launcherResultEnterScale + (1 - Design.launcherResultEnterScale) * reveal
     transformOrigin: Item.Left
 
-    Component.onCompleted: revealTimer.start()
+    Component.onCompleted: {
+        if (animateEntrance)
+            revealTimer.start();
+        Qt.callLater(() => root.readyForStateMotion = true);
+    }
 
     Timer {
         id: revealTimer
@@ -30,7 +36,7 @@ Item {
     }
 
     Behavior on reveal {
-        enabled: !Design.reducedMotion
+        enabled: root.animateEntrance && !Design.reducedMotion
         NumberAnimation {
             duration: Design.launcherResultFadeDuration
             easing.type: Easing.OutCubic
@@ -44,6 +50,7 @@ Item {
         border.color: root.selected ? Theme.tintBorder(Theme.accent) : Theme.separatorQuiet
 
         Behavior on color {
+            enabled: root.readyForStateMotion && !Design.reducedMotion
             ColorAnimation {
                 duration: Design.motionStateDuration
             }
@@ -60,18 +67,35 @@ Item {
         color: Theme.accent
     }
 
-    AppIcon {
-        id: appIcon
+    Item {
+        id: resultIcon
         x: Design.space12
         anchors.verticalCenter: parent.verticalCenter
-        name: root.result.title || ""
-        icon: root.result.icon || ""
-        iconSize: 28
+        width: 28
+        height: 28
+
+        AppIcon {
+            anchors.centerIn: parent
+            visible: root.result.kind === "desktop-app" || root.result.kind === "running-window"
+            name: root.result.title || ""
+            icon: root.result.icon || ""
+            iconSize: 28
+            animateLoad: false
+        }
+
+        IslandGlyph {
+            anchors.centerIn: parent
+            visible: root.result.kind !== "desktop-app" && root.result.kind !== "running-window"
+            width: 22
+            height: 22
+            name: root.result.glyph || "launch"
+            glyphColor: Theme.textSecondary
+        }
     }
 
     Text {
         id: appTitle
-        x: appIcon.x + appIcon.width + Design.space12
+        x: resultIcon.x + resultIcon.width + Design.space12
         y: root.expandedLayout && root.result.subtitle ? 7 : (parent.height - height) / 2
         width: parent.width - x - (root.actionsAvailable ? 41 : Design.space12)
         text: root.result.title || ""
@@ -102,18 +126,18 @@ Item {
         acceptedButtons: Qt.LeftButton
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onEntered: root.selectionRequested(root.resultIndex)
+        onPositionChanged: root.selectionRequested(root.resultIndex)
         onClicked: root.activated(root.result.id)
         Accessible.role: Accessible.Button
-        Accessible.name: "Launch " + (root.result.title || "application")
+        Accessible.name: (root.result.kind === "command" ? "Run " : root.result.kind === "web-search" ? "Search " : root.result.kind === "running-window" ? "Switch to " : "Open ") + (root.result.title || "result")
     }
 
     Item {
         visible: root.actionsAvailable
-        x: appIcon.x - 5
-        y: appIcon.y - 5
-        width: appIcon.width + 10
-        height: appIcon.height + 10
+        x: resultIcon.x - 5
+        y: resultIcon.y - 5
+        width: resultIcon.width + 10
+        height: resultIcon.height + 10
 
         MouseArea {
             anchors.fill: parent
@@ -132,7 +156,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 17
         height: 17
-        name: "more"
+        name: root.result.kind === "running-window" ? "window" : "more"
         glyphColor: Theme.textTertiary
     }
 }

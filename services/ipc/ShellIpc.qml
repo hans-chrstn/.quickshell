@@ -23,12 +23,16 @@ import qs.services.osd
 import qs.services.jobs
 import qs.services.power
 import qs.services.portal
+import qs.services.privacy
 import qs.services.session
 import qs.services.settings
 import qs.services.time
 import qs.services.tray
 import qs.services.wallpaper
 import qs.services.wallpaper.projects
+import qs.services.windows
+import "../contexts"
+import "../shortcuts"
 import "JsonFormat.js" as JsonFormat
 
 IpcHandler {
@@ -53,8 +57,43 @@ IpcHandler {
         return JsonFormat.stringify({
             active: ScreenPickerService.active,
             targetScreenName: ScreenPickerService.targetScreenName,
-            regionMode: ScreenPickerService.regionMode
+            regionMode: ScreenPickerService.regionMode,
+            candidate: ScreenPickerService.candidate,
+            suppressPopupsChoice: ScreenPickerService.suppressPopupsChoice,
+            sharePopupsSuppressed: NotificationService.sharePopupsSuppressed
         });
+    }
+    function screenPickerPrepare(type: string, id: string): bool {
+        return ScreenPickerService.prepare(type, id);
+    }
+    function screenPickerPrepareRegion(screenName: string, x: int, y: int, width: int, height: int): bool {
+        return ScreenPickerService.prepare("region", screenName, {
+            x: x,
+            y: y,
+            width: width,
+            height: height
+        });
+    }
+    function screenPickerBack(): void {
+        ScreenPickerService.back();
+    }
+    function screenPickerSetSuppressPopups(value: bool): bool {
+        if (!ScreenPickerService.active || !ScreenPickerService.candidate)
+            return false;
+        ScreenPickerService.suppressPopupsChoice = value;
+        return true;
+    }
+    function screenPickerConfirm(): bool {
+        return ScreenPickerService.confirm();
+    }
+    function deviceHandoffStatus(): string {
+        return JsonFormat.stringify(DeviceHandoffService.snapshot());
+    }
+    function deviceHandoffDismiss(): void {
+        DeviceHandoffService.dismiss();
+    }
+    function deviceHandoffPreviewScene(sceneId: string, screenName: string): bool {
+        return DeviceHandoffService.previewScene(sceneId, screenName);
     }
     function portalPreview(kind: string, screenName: string): bool {
         return PortalDialogService.preview(kind, screenName);
@@ -73,6 +112,10 @@ IpcHandler {
     function launcherOpenOnScreen(query: string, screenName: string): void {
         LauncherService.open(query, screenName);
     }
+    function launcherSetQuery(query: string): void {
+        if (LauncherService.opened)
+            LauncherService.query = query;
+    }
     function launcherClose(): void {
         LauncherService.close();
     }
@@ -84,6 +127,84 @@ IpcHandler {
     }
     function launcherExecuteAction(id: string, actionId: string): bool {
         return LauncherService.executeAction(id, actionId);
+    }
+    function windowsStatus(): string {
+        return JsonFormat.stringify(WindowService.windows.map(window => ({
+                    id: window.id,
+                    title: window.title,
+                    appId: window.appId,
+                    screenName: window.screenName,
+                    workspaceName: window.workspaceName
+                })));
+    }
+    function windowState(): string {
+        return JsonFormat.stringify(WindowService.snapshot());
+    }
+    function windowFocus(address: string): bool {
+        return WindowService.focus(address);
+    }
+    function windowFocusCueSelect(id: string): bool {
+        return ConfigService.setWindowFocusCuePreset(id);
+    }
+    function windowFocusCueColor(value: string): bool {
+        return ConfigService.setWindowFocusCueColor(value);
+    }
+    function windowFocusCueScope(value: string): bool {
+        return ConfigService.setWindowFocusCueScope(value);
+    }
+    function workspaceContextsStatus(): string {
+        return JsonFormat.stringify(WorkspaceContextService.snapshot());
+    }
+    function workspaceContextCapture(name: string): string {
+        return WorkspaceContextService.capture(name)?.id || "";
+    }
+    function workspaceContextPlan(id: string): string {
+        return JsonFormat.stringify(WorkspaceContextService.plan(id));
+    }
+    function workspaceContextApply(id: string): bool {
+        return WorkspaceContextService.activate(id);
+    }
+    function shortcutsStatus(): string {
+        return JsonFormat.stringify(ShortcutExplorerService.snapshot());
+    }
+    function shortcutsRefresh(): bool {
+        return ShortcutExplorerService.refresh();
+    }
+    function displayStatus(): string {
+        return JsonFormat.stringify(DisplaySettingsService.snapshot());
+    }
+    function displaySelect(name: string): bool {
+        return DisplaySettingsService.select(name);
+    }
+    function displayApply(): bool {
+        return DisplaySettingsService.apply();
+    }
+    function displayKeep(): bool {
+        return DisplaySettingsService.confirm();
+    }
+    function displayRevert(): bool {
+        return DisplaySettingsService.revert();
+    }
+    function privacyStatus(): string {
+        return JsonFormat.stringify({
+            active: PrivacyActivityService.active,
+            microphone: PrivacyActivityService.microphoneActive,
+            camera: PrivacyActivityService.cameraActive,
+            screenShare: PrivacyActivityService.screenShareActive,
+            recording: PrivacyActivityService.recordingActive,
+            sources: PrivacyActivityService.sourceDetails,
+            windowMarkers: PrivacyActivityService.windowMarkers.map(marker => ({
+                        address: marker.address,
+                        kind: marker.kind,
+                        screenName: marker.screenName,
+                        workspaceId: marker.workspaceId
+                    })),
+            targetScreenName: PrivacyActivityService.targetScreenName,
+            dismissed: PrivacyActivityService.dismissed
+        });
+    }
+    function privacyMoveToScreen(screenName: string): bool {
+        return PrivacyActivityService.moveToScreen(screenName);
     }
     function session(): void {
         SessionService.toggle();
@@ -169,6 +290,18 @@ IpcHandler {
     }
     function settingsOpenCategoryOnScreen(category: string, screenName: string): bool {
         return SettingsService.openCategory(category, screenName);
+    }
+    function windowRulesStatus(): string {
+        return JsonFormat.stringify(WindowRulesService.snapshot());
+    }
+    function windowRulesEdit(appId: string): bool {
+        return WindowRulesService.edit(appId);
+    }
+    function windowRulesApply(): bool {
+        return WindowRulesService.applyDraft();
+    }
+    function windowRulesRemove(appId: string): bool {
+        return WindowRulesService.remove(appId);
     }
     function settingsOpenPage(page: string): bool {
         return SettingsService.openPage(page);
@@ -278,6 +411,36 @@ IpcHandler {
     function performanceStatus(): string {
         return JsonFormat.stringify(PerformanceAnalyticsService.snapshot());
     }
+    function performanceOverlayStatus(): string {
+        return JsonFormat.stringify(PerformanceOverlayService.snapshot());
+    }
+    function performanceOverlayShow(screenName: string): bool {
+        return PerformanceOverlayService.setScreen(screenName) && PerformanceOverlayService.setEnabled(true);
+    }
+    function performanceOverlayHide(): bool {
+        return PerformanceOverlayService.setEnabled(false);
+    }
+    function performanceOverlayMode(mode: string): bool {
+        return PerformanceOverlayService.setMode(mode);
+    }
+    function performanceOverlayTarget(appId: string): bool {
+        return PerformanceOverlayService.setTargetApp(appId);
+    }
+    function performanceOverlayMove(screenName: string, x: real, y: real): bool {
+        return PerformanceOverlayService.setScreen(screenName) && PerformanceOverlayService.setPosition(x, y);
+    }
+    function performanceOverlaySize(width: int, graphHeight: int): bool {
+        return PerformanceOverlayService.setWidth(width) && PerformanceOverlayService.setGraphHeight(graphHeight);
+    }
+    function performanceOverlayInterval(milliseconds: int): bool {
+        return PerformanceOverlayService.setSampleInterval(milliseconds);
+    }
+    function performanceOverlayMetric(metricId: string, visible: bool): bool {
+        return PerformanceOverlayService.setMetricVisible(metricId, visible);
+    }
+    function performanceOverlayLockPosition(locked: bool): bool {
+        return PerformanceOverlayService.setPositionLocked(locked);
+    }
     function backgroundJobStatus(): string {
         return JsonFormat.stringify(BackgroundJobTools.snapshot());
     }
@@ -371,6 +534,12 @@ IpcHandler {
     function audioEffectsSavePreset(pipeline: string, preset: string): string {
         return JsonFormat.stringify(AudioService.saveEffectsPreset(pipeline, preset));
     }
+    function audioEffectsAction(pipeline: string, instance: string, action: string): string {
+        return JsonFormat.stringify(AudioService.runEffectsAction(pipeline, instance, action));
+    }
+    function audioEffectsFile(pipeline: string, instance: string, action: string, path: string): string {
+        return JsonFormat.stringify(AudioService.runEffectsFile(pipeline, instance, action, path));
+    }
     function audioEffectsAssignPreset(pipeline: string, preset: string, device: string): string {
         return JsonFormat.stringify(AudioService.setEffectsAutoload(pipeline, preset, device));
     }
@@ -386,11 +555,26 @@ IpcHandler {
     function audioEffectsCatalogOpen(open: bool): bool {
         return AudioPanelService.showEffectsCatalog(open);
     }
+    function audioEffectsActionsOpen(): bool {
+        return AudioPanelService.showEffectsActions();
+    }
+    function audioEffectsSelectPlugin(id: string): bool {
+        return AudioPanelService.selectEffectsPlugin(id);
+    }
+    function audioEffectsFileOpen(action: string): bool {
+        return AudioPanelService.showEffectsFile(action);
+    }
     function audioScenesStatus(): string {
         return JsonFormat.stringify(AudioService.audioScenesStatus());
     }
+    function audioAutomationsStatus(): string {
+        return JsonFormat.stringify(AudioAutomationService.snapshot());
+    }
     function audioSceneCapture(name: string): string {
         return JsonFormat.stringify(AudioService.captureAudioScene(name));
+    }
+    function audioSceneCaptureDetailed(name: string): string {
+        return JsonFormat.stringify(AudioService.captureDetailedAudioScene(name));
     }
     function audioSceneRemove(sceneId: string): string {
         return JsonFormat.stringify(AudioService.removeAudioScene(sceneId));

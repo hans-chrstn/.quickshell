@@ -17,8 +17,13 @@ import qs.services.display
 import qs.services.filechooser
 import qs.services.portal
 import qs.services.screenpicker
+import qs.services.privacy
 import qs.services.island
 import qs.services.launcher
+import qs.services.windows
+import qs.services.analytics
+import qs.services.contexts
+import "services/contexts"
 import qs.services.notifications
 import qs.services.osd
 import qs.services.session
@@ -28,6 +33,10 @@ import "panels" as LocalPanels
 
 ShellRoot {
     readonly property var audioService: AudioService
+    readonly property var audioAutomationService: AudioAutomationService
+    readonly property var windowRulesService: WindowRulesService
+    readonly property var deviceHandoffService: DeviceHandoffService
+    readonly property var performanceOverlayService: PerformanceOverlayService
 
     readonly property var displayPowerControl: DisplayPowerControlService
 
@@ -167,6 +176,42 @@ ShellRoot {
         model: Quickshell.screens
 
         delegate: PortalDialogWindow {
+            required property var modelData
+            variantScreen: modelData
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        delegate: DisplayIdentifyWindow {
+            required property var modelData
+            variantScreen: modelData
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        delegate: WindowFocusCueWindow {
+            required property var modelData
+            variantScreen: modelData
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        delegate: PrivacyWindowMarkerWindow {
+            required property var modelData
+            variantScreen: modelData
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        delegate: LocalPanels.PerformanceOverlayWindow {
             required property var modelData
             variantScreen: modelData
         }

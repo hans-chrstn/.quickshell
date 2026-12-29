@@ -10,6 +10,7 @@ Item {
     id: root
 
     required property var scenes
+    property var sceneRules: []
     property string selectedSceneId: ""
     property string busySceneId: ""
     property string resultSceneId: ""
@@ -17,6 +18,7 @@ Item {
     signal sceneRequested(string sceneId)
     signal removeRequested(string sceneId, string sceneName)
     signal selectionRequested(string sceneId)
+    signal ruleRequested(string sceneId, string deviceKey)
 
     readonly property var rows: AudioScenePresentationModel.rows(scenes)
     readonly property real rowHeight: 66
@@ -57,15 +59,6 @@ Item {
         return true;
     }
 
-    Text {
-        anchors.centerIn: parent
-        visible: root.rows.length === 0
-        text: "Save this sound setup with +"
-        color: Theme.textSecondary
-        font.family: Design.fontText
-        font.pixelSize: Design.typeBody
-    }
-
     ListView {
         id: sceneList
 
@@ -92,6 +85,7 @@ Item {
             readonly property bool selected: root.selectedSceneId === modelData.id
             readonly property bool busy: root.busySceneId === modelData.id
             readonly property bool hasResult: root.resultSceneId === modelData.id && root.resultCode.length > 0
+            readonly property bool automatic: root.sceneRules.some(rule => rule.sceneId === modelData.id)
             readonly property string statusText: busy ? "Applying…" : !hasResult ? "" : root.resultCode === "confirmed" ? "Applied" : root.resultCode === "unchanged" ? "Current" : "Failed"
 
             width: sceneList.width
@@ -124,7 +118,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 42
                 height: 42
-                glyph: row.busy ? "repeat" : "volumeHigh"
+                glyph: row.busy || row.automatic ? "repeat" : "volumeHigh"
                 glyphSize: 23
                 glyphColor: row.selected || row.busy ? Theme.textPrimary : Theme.textSecondary
             }
@@ -199,14 +193,35 @@ Item {
 
         actions: [
             {
+                id: "auto-output",
+                label: "Suggest when output connects",
+                visible: Boolean(root.contextRow?.scene?.outputDeviceKey)
+            },
+            {
+                id: "auto-input",
+                label: "Suggest when input connects",
+                visible: Boolean(root.contextRow?.scene?.inputDeviceKey)
+            },
+            {
+                id: "auto-off",
+                label: "Stop device suggestions",
+                visible: root.sceneRules.some(rule => rule.sceneId === root.contextRow?.id)
+            },
+            {
                 id: "remove",
                 label: "Remove scene",
                 destructive: true
             }
-        ]
+        ].filter(action => action.visible !== false)
         onActionTriggered: actionId => {
             if (actionId === "remove" && root.contextRow)
                 root.removeRequested(root.contextRow.id, root.contextRow.name);
+            if (actionId === "auto-output" && root.contextRow)
+                root.ruleRequested(root.contextRow.id, root.contextRow.scene.outputDeviceKey);
+            if (actionId === "auto-input" && root.contextRow)
+                root.ruleRequested(root.contextRow.id, root.contextRow.scene.inputDeviceKey);
+            if (actionId === "auto-off" && root.contextRow)
+                root.ruleRequested(root.contextRow.id, "");
         }
     }
 }

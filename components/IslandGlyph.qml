@@ -185,6 +185,32 @@ Canvas {
             ctx.lineTo(7.3, 10.8);
             ctx.closePath();
             ctx.stroke();
+        } else if (root.name === "chart") {
+            ctx.beginPath();
+            ctx.moveTo(2.2, 13.9);
+            ctx.lineTo(2.2, 9.1);
+            ctx.lineTo(5, 9.1);
+            ctx.lineTo(5, 13.9);
+            ctx.moveTo(7.1, 13.9);
+            ctx.lineTo(7.1, 5.8);
+            ctx.lineTo(9.9, 5.8);
+            ctx.lineTo(9.9, 13.9);
+            ctx.moveTo(12, 13.9);
+            ctx.lineTo(12, 2.8);
+            ctx.lineTo(14.8, 2.8);
+            ctx.lineTo(14.8, 13.9);
+            ctx.stroke();
+        } else if (root.name === "numbers") {
+            ctx.beginPath();
+            ctx.moveTo(3.3, 5.8);
+            ctx.lineTo(5.1, 4.3);
+            ctx.lineTo(5.1, 13.1);
+            ctx.moveTo(10.1, 5.4);
+            ctx.quadraticCurveTo(12.7, 2.8, 14.2, 5.2);
+            ctx.quadraticCurveTo(15.2, 7.3, 11.6, 10);
+            ctx.lineTo(9.7, 12.7);
+            ctx.lineTo(14.5, 12.7);
+            ctx.stroke();
         } else if (root.name === "monitor") {
             ctx.beginPath();
             ctx.moveTo(3.5, 2.8);
@@ -250,6 +276,10 @@ Canvas {
             ctx.lineTo(12.8, 12.8);
             ctx.moveTo(12.8, 4.2);
             ctx.lineTo(4.2, 12.8);
+            ctx.stroke();
+        } else if (root.name === "stop") {
+            ctx.beginPath();
+            ctx.rect(4.1, 4.1, 8.8, 8.8);
             ctx.stroke();
         } else if (root.name === "checkmark") {
             ctx.lineWidth = 1.8;

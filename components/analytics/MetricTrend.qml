@@ -8,8 +8,9 @@ Item {
     required property string label
     required property string valueText
     property color lineColor: Theme.accent
+    property real graphHeight: 52
 
-    implicitHeight: 88
+    implicitHeight: 36 + graphHeight
 
     Text {
         x: 0
@@ -35,7 +36,7 @@ Item {
         x: 0
         y: 32
         width: parent.width
-        height: 52
+        height: root.graphHeight
         renderTarget: Canvas.Image
 
         onPaint: {
@@ -70,4 +71,5 @@ Item {
 
     onSamplesChanged: graph.requestPaint()
     onLineColorChanged: graph.requestPaint()
+    onGraphHeightChanged: graph.requestPaint()
 }

@@ -5,6 +5,8 @@ import qs.components.menus
 import qs.core
 import qs.services
 import qs.services.audio
+import qs.services.settings
+import qs.services.controlcenter
 import qs.services.notifications
 import "../../services/audio/AudioScenePresentationModel.js" as AudioScenePresentationModel
 
@@ -17,10 +19,13 @@ Item {
     property string removeSceneId: ""
     property string removeSceneName: ""
     readonly property var rows: AudioScenePresentationModel.rows(AudioService.scenes)
-    readonly property bool dependenciesSettled: AudioService.inventoryLoaded && EasyEffectsService.loaded && !AudioService.effects.busy && !["idle", "discovering"].includes(AudioService.effects.state)
+    readonly property bool dependenciesSettled: AudioService.inventoryLoaded && EasyEffectsService.loaded && AudioService.effects.state === "ready" && AudioService.effects.control?.ready === true && AudioService.effects.control?.autoloadSupported === true && !AudioService.effects.busy && !AudioService.effects.control?.busy
 
     implicitWidth: 600
     implicitHeight: 300
+
+    Component.onCompleted: EasyEffectsService.setConsumer("audio-scenes-page", true)
+    Component.onDestruction: EasyEffectsService.setConsumer("audio-scenes-page", false)
 
     function handleEscape() {
         return false;
@@ -81,6 +86,17 @@ Item {
                 NotificationService.showError("Scene could not be applied", String(result?.message || "The sound setup could not be restored."), AudioPanelService.targetScreenName, "audio-scene-apply", "Sound");
             resultTimer.restart();
         }
+
+        function onSceneCaptureResultOccurred(result) {
+            if (result?.accepted) {
+                root.selectedSceneId = result.sceneId;
+                root.resultSceneId = result.sceneId;
+                root.resultCode = "unchanged";
+                resultTimer.restart();
+            } else {
+                NotificationService.showError("Scene could not be saved", String(result?.message || "The effect chain could not be captured."), AudioPanelService.targetScreenName, "audio-scene-capture", "Sound");
+            }
+        }
     }
 
     Timer {
@@ -140,13 +156,27 @@ Item {
                 GlyphButton {
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 32
+                    glyph: "settings"
+                    glyphSize: 17
+                    accessibleName: "Audio automation rules"
+                    toolTip: "Audio automation rules"
+                    onActivated: {
+                        const screenName = AudioPanelService.targetScreenName;
+                        if (ControlCenterService.openPinnedItem("settings", screenName))
+                            SettingsService.openCategory("audio_automations", screenName);
+                    }
+                }
+
+                GlyphButton {
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
                     glyph: "plus"
                     glyphSize: 17
                     primary: true
-                    accentColor: Theme.textSecondary
+                    accentColor: Theme.accent
                     enabled: root.dependenciesSettled && root.rows.length < 32 && !AudioService.sceneActivationBusy
                     accessibleName: "Save current audio scene"
-                    toolTip: enabled ? "Save current setup" : "Preparing current sound setup"
+                    toolTip: enabled ? "Save current setup" : AudioService.effects.control?.ready && !AudioService.effects.control?.autoloadSupported ? "Update EasyEffects to save effect snapshots" : "Preparing current sound setup"
                     onActivated: captureDialog.openWith("")
                 }
             }
@@ -157,6 +187,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 scenes: AudioService.scenes
+                sceneRules: AudioService.sceneRules
                 selectedSceneId: root.selectedSceneId
                 busySceneId: AudioService.sceneActivationSceneId
                 resultSceneId: root.resultSceneId
@@ -164,6 +195,85 @@ Item {
                 onSelectionRequested: sceneId => root.selectScene(sceneId)
                 onSceneRequested: sceneId => root.requestActivation(sceneId)
                 onRemoveRequested: (sceneId, sceneName) => root.requestRemoval(sceneId, sceneName)
+                onRuleRequested: (sceneId, deviceKey) => AudioService.setAudioSceneRule(sceneId, deviceKey)
+            }
+        }
+    }
+
+    Column {
+        x: 40
+        y: 106
+        width: Math.max(0, root.width - 80)
+        spacing: Design.space16
+        visible: root.rows.length === 0
+
+        Text {
+            text: "Current setup"
+            color: Theme.textPrimary
+            font.family: Design.fontText
+            font.pixelSize: Design.typeBody
+            font.weight: Font.DemiBold
+        }
+
+        Repeater {
+            model: [
+                {
+                    glyph: "volumeHigh",
+                    title: "Output",
+                    detail: AudioService.defaults.output?.name || "No output"
+                },
+                {
+                    glyph: "microphone",
+                    title: "Input",
+                    detail: AudioService.defaults.input?.name || "No input"
+                },
+                {
+                    glyph: "repeat",
+                    title: "Effects",
+                    detail: (AudioService.effects.chains?.output?.length || 0) + " output · " + (AudioService.effects.chains?.input?.length || 0) + " input"
+                },
+                {
+                    glyph: "apps",
+                    title: "Apps",
+                    detail: ((AudioService.applications.playing?.length || 0) + (AudioService.applications.recording?.length || 0)) + " active"
+                }
+            ]
+
+            delegate: Item {
+                required property var modelData
+                width: parent.width
+                height: 34
+
+                IslandGlyph {
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 19
+                    height: 19
+                    name: modelData.glyph
+                    glyphColor: Theme.textSecondary
+                }
+
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 31
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: modelData.title
+                    color: Theme.textSecondary
+                    font.family: Design.fontText
+                    font.pixelSize: Design.typeLabel
+                }
+
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 128
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: modelData.detail
+                    color: Theme.textPrimary
+                    font.family: Design.fontText
+                    font.pixelSize: Design.typeLabel
+                    elide: Text.ElideRight
+                }
             }
         }
     }
@@ -172,20 +282,14 @@ Item {
         id: captureDialog
 
         title: "Save Audio Scene"
-        message: "Saves devices, app levels, and EasyEffects preset choices. Save any effect edits as a preset first."
+        message: "Saves devices, app levels, and both current effect chains."
         fieldLabel: "Scene name"
         placeholderText: "Night, Meeting, Studio…"
         maximumLength: 64
         confirmLabel: "Save"
         validator: value => value.trim().length > 0 ? "" : "Enter a scene name."
         submitHandler: value => {
-            const result = AudioService.captureAudioScene(value);
-            if (result.accepted) {
-                root.selectedSceneId = String(result.scene?.id || "");
-                root.resultSceneId = root.selectedSceneId;
-                root.resultCode = "unchanged";
-                resultTimer.restart();
-            }
+            const result = AudioService.captureDetailedAudioScene(value);
             return result;
         }
     }

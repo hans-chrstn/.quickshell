@@ -6,6 +6,11 @@ import qs.core
 import qs.services.launcher
 import qs.services.shell
 import qs.services
+import qs.services.config
+import qs.services.windows
+import "../shortcuts"
+import "LauncherQuery.js" as LauncherQuery
+import "StableIdentityList.js" as StableIdentityList
 
 Singleton {
     id: root
@@ -16,17 +21,19 @@ Singleton {
     property string query: ""
     property int selectedIndex: 0
 
-    readonly property var providers: [DesktopAppProvider]
+    readonly property var providers: [DesktopAppProvider, RunningWindowProvider, WorkspaceContextProvider, ShortcutProvider, SettingsLauncherProvider, ShellActionProvider, CommandProvider, WebSearchProvider]
+    readonly property var queryRoute: LauncherQuery.route(query, ConfigService.launcherCommandPrefix, ConfigService.launcherWebPrefix)
     readonly property var results: {
         if (!opened && !closing)
             return [];
 
         const merged = [];
-        for (let i = 0; i < providers.length; ++i) {
-            const provider = providers[i];
+        const active = queryRoute.kind === "command" ? [CommandProvider] : queryRoute.kind === "web" ? [WebSearchProvider] : [DesktopAppProvider, RunningWindowProvider, WorkspaceContextProvider, ShortcutProvider, SettingsLauncherProvider, ShellActionProvider];
+        for (let i = 0; i < active.length; ++i) {
+            const provider = active[i];
             if (!provider.enabled)
                 continue;
-            const contribution = provider.search(query);
+            const contribution = provider.search(queryRoute.value);
             for (let j = 0; j < contribution.length; ++j)
                 merged.push(contribution[j]);
         }
@@ -38,10 +45,15 @@ Singleton {
                 return a.providerId.localeCompare(b.providerId);
             return a.title.localeCompare(b.title);
         });
-        return merged;
+        return StableIdentityList.stabilize("launcher.results", query, merged);
     }
 
-    onQueryChanged: selectedIndex = 0
+    onQueryChanged: {
+        selectedIndex = 0;
+        if (opened && query.trim().length >= 2)
+            ShortcutExplorerService.ensureLoaded();
+    }
+    onOpenedChanged: WindowService.setLauncherConsumer(opened)
     onResultsChanged: {
         if (results.length === 0)
             selectedIndex = -1;
@@ -50,12 +62,15 @@ Singleton {
     }
 
     function open(initialQuery, preferredScreenName) {
+        StableIdentityList.clear("launcher.results");
         closeTimer.stop();
         closing = false;
         targetScreenName = ScreenService.resolve(preferredScreenName || "");
         query = initialQuery || "";
         selectedIndex = 0;
         opened = true;
+        if (query.trim().length >= 2)
+            ShortcutExplorerService.ensureLoaded();
     }
 
     function close() {
@@ -88,11 +103,15 @@ Singleton {
         const result = results.find(entry => entry.id === id);
         if (!result)
             return false;
+        if (result.kind === "running-window" && !WindowService.resolve(result.windowAddress))
+            return false;
         for (let i = 0; i < providers.length; ++i) {
             if (providers[i].providerId === result.providerId) {
-                providers[i].execute(result);
                 close();
-                TransientUiCoordinator.closeAll("app-launched");
+                TransientUiCoordinator.closeAll("launcher-executed");
+                providers[i].execute(Object.assign({}, result, {
+                    screenName: targetScreenName
+                }));
                 return true;
             }
         }

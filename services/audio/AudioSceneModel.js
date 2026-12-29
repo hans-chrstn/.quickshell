@@ -29,6 +29,10 @@ function safeCeiling(value) {
     return Number.isFinite(ceiling) ? Math.max(0, Math.min(1.5, ceiling)) : null;
 }
 
+function optionalMute(value) {
+    return typeof value === "boolean" ? value : null;
+}
+
 function applicationMixers(values) {
     const seen = new Set();
     const rows = [];
@@ -76,6 +80,10 @@ function normalizedScene(value) {
         inputDeviceKey: deviceKey(value?.inputDeviceKey, "input"),
         outputCeiling: safeCeiling(value?.outputCeiling),
         inputCeiling: safeCeiling(value?.inputCeiling),
+        outputVolume: safeCeiling(value?.outputVolume),
+        inputVolume: safeCeiling(value?.inputVolume),
+        outputMuted: optionalMute(value?.outputMuted),
+        inputMuted: optionalMute(value?.inputMuted),
         applicationMixers: applicationMixers(value?.applicationMixers)
     };
 }
@@ -188,8 +196,34 @@ function applyPlan(sceneValue, context) {
     appendDeviceStep(steps, issues, "input", scene.inputDeviceKey, nodes, context?.defaultInput);
     appendPresetStep(steps, issues, "output", scene.outputPreset, effects);
     appendPresetStep(steps, issues, "input", scene.inputPreset, effects);
-    appendCeilingStep(steps, "output", scene.outputCeiling);
-    appendCeilingStep(steps, "input", scene.inputCeiling);
+    if (scene.outputVolume !== null)
+        steps.push({
+            kind: "volume",
+            role: "output",
+            value: scene.outputVolume
+        });
+    else
+        appendCeilingStep(steps, "output", scene.outputCeiling);
+    if (scene.inputVolume !== null)
+        steps.push({
+            kind: "volume",
+            role: "input",
+            value: scene.inputVolume
+        });
+    else
+        appendCeilingStep(steps, "input", scene.inputCeiling);
+    if (scene.outputMuted !== null)
+        steps.push({
+            kind: "mute",
+            role: "output",
+            value: scene.outputMuted
+        });
+    if (scene.inputMuted !== null)
+        steps.push({
+            kind: "mute",
+            role: "input",
+            value: scene.inputMuted
+        });
     appendApplicationSteps(steps, scene.applicationMixers, context?.applications);
     if (issues.length > 0)
         return {

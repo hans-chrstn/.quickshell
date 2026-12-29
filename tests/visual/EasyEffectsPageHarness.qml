@@ -17,14 +17,20 @@ ShellRoot {
             effectsPage.outputPickerOpen = open;
             return true;
         }
+        function selectEffect(id: string): bool {
+            return effectsPage.selectPlugin(id);
+        }
+        function actions(): bool {
+            return AudioPanelService.showEffectsActions();
+        }
     }
 
     PanelWindow {
         screen: root.targetScreen
         anchors.top: true
         anchors.right: true
-        implicitWidth: 650
-        implicitHeight: 520
+        implicitWidth: Design.controlAudioBodyWidth
+        implicitHeight: Design.controlAudioBodyHeight
         color: "transparent"
 
         Rectangle {
@@ -42,6 +48,8 @@ ShellRoot {
     }
 
     Component.onCompleted: {
+        AudioPanelService.open("DP-1");
+        AudioPanelService.selectPage("effects");
         AudioPanelService.selectEffectsPipeline(root.view.startsWith("input") ? "input" : "output");
         AudioPanelService.selectEffectsSection(root.view === "tools" || root.view === "output-picker" ? "tools" : root.view === "exclusions" ? "exclusions" : root.view.endsWith("presets") || root.view.endsWith("devices") ? "presets" : "chain");
         EasyEffectsService.setConsumer("effects-visual-harness", true);

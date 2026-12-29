@@ -60,6 +60,35 @@ function parsePropertyCatalog(contents) {
     return catalog;
 }
 
+function equalizerGlobalFields(pluginId) {
+    if (pluginId !== "equalizer" && pluginId !== "midside_equalizer")
+        return [];
+    const pitchNames = pluginId === "midside_equalizer" ? ["pitchMid", "pitchSide"] : ["pitchLeft", "pitchRight"];
+    const numeric = (name, label, unit, minimum, maximum, step) => ({
+                name: name,
+                label: label,
+                unit: unit,
+                type: Number.isInteger(step) ? "int" : "double",
+                choices: [],
+                slider: {
+                    minimum: minimum,
+                    maximum: maximum,
+                    step: step
+                }
+            });
+    const enumeration = (name, label, labels) => ({
+                name: name,
+                label: label,
+                unit: "",
+                type: "enum",
+                choices: labels.map((choice, value) => ({
+                            value: value,
+                            label: choice
+                        }))
+            });
+    return [numeric("inputGain", "Input", "dB", -36, 36, 0.1), numeric("outputGain", "Output", "dB", -36, 36, 0.1), enumeration("mode", "Mode", ["IIR", "FIR", "FFT", "SPM", "MP FIR", "MP FFT", "MP SPM"]), enumeration("decramp", "Decramping", ["Off", "x2", "x3", "x4", "x6", "x8"]), numeric("numBands", "Bands", "", 1, 32, 1), numeric("balance", "Balance", "%", -100, 100, 1), numeric(pitchNames[0], pluginId === "midside_equalizer" ? "Pitch mid" : "Pitch left", "st", -120, 120, 0.01), numeric(pitchNames[1], pluginId === "midside_equalizer" ? "Pitch side" : "Pitch right", "st", -120, 120, 0.01)];
+}
+
 function equalizerBandFields(band, channel) {
     if (!Number.isInteger(band) || band < 0 || band > 31 || !["left", "right", "mid", "side"].includes(channel))
         return [];
@@ -69,6 +98,33 @@ function equalizerBandFields(band, channel) {
                     label: label
                 }));
     return [
+        {
+            name: prefix + "Frequency",
+            label: "Frequency",
+            unit: "Hz",
+            type: "double",
+            choices: [],
+            slider: {
+                minimum: 10,
+                maximum: 24000,
+                step: 0.001,
+                logarithmic: true
+            }
+        },
+        {
+            name: prefix + "Gain",
+            label: "Gain",
+            unit: "dB",
+            type: "double",
+            choices: []
+        },
+        {
+            name: prefix + "Q",
+            label: "Q",
+            unit: "",
+            type: "double",
+            choices: []
+        },
         {
             name: prefix + "Type",
             label: "Type",
@@ -105,30 +161,9 @@ function equalizerBandFields(band, channel) {
             choices: []
         },
         {
-            name: prefix + "Frequency",
-            label: "Frequency",
-            unit: "Hz",
-            type: "double",
-            choices: []
-        },
-        {
-            name: prefix + "Q",
-            label: "Q",
-            unit: "",
-            type: "double",
-            choices: []
-        },
-        {
             name: prefix + "Width",
             label: "Width",
             unit: "",
-            type: "double",
-            choices: []
-        },
-        {
-            name: prefix + "Gain",
-            label: "Gain",
-            unit: "dB",
             type: "double",
             choices: []
         }
@@ -204,7 +239,8 @@ function exclusionsFromConfig(value) {
 
 function propertyFields(pluginId, catalog, band, channel) {
     if (catalog && Array.isArray(catalog[pluginId])) {
-        const available = catalog[pluginId].slice();
+        const globals = equalizerGlobalFields(pluginId);
+        const available = catalog[pluginId].map(field => Object.assign({}, field, globals.find(global => global.name === field.name) || ({})));
         if ((pluginId === "equalizer" || pluginId === "midside_equalizer") && Number.isInteger(band))
             return equalizerBandFields(band, channel || (pluginId === "equalizer" ? "left" : "mid")).concat(available);
         return available;

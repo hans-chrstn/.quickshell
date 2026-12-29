@@ -1,13 +1,16 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Quickshell
 import qs.components
+import qs.components.filepicker
 import qs.components.menus
 import qs.components.scrolling
 import qs.core
 import qs.services.audio
 import qs.services.notifications
 import "../../services/audio/AudioEffectsPresentationModel.js" as Presentation
+import "../../services/audio/EasyEffectsActionModel.js" as ActionModel
 import "../../services/audio/EasyEffectsChainModel.js" as ChainModel
 import "../../services/audio/EasyEffectsControlModel.js" as ControlModel
 import "../../services/audio/EasyEffectsExclusionModel.js" as ExclusionModel
@@ -30,10 +33,16 @@ Item {
     property bool addingEffect: false
     property bool outputPickerOpen: false
     property bool confirmRemove: false
+    property bool confirmReset: false
+    property bool effectFileOpen: false
+    property string effectFileAction: ""
+    property string effectFileInstance: ""
+    property string effectFilePipeline: ""
+    property string effectFileError: ""
     property string catalogQuery: ""
     readonly property var effects: AudioService.effects
     readonly property var control: effects?.control || ({})
-    readonly property bool controlReady: control.supported === true && control.ready === true && !effects.busy
+    readonly property bool controlReady: control.supported === true && control.ready === true && !effects.busy && !control.busy
     readonly property var sourceCatalog: Array.isArray(control.catalog) && control.catalog.length > 0 ? control.catalog : ChainModel.effectCatalog()
     readonly property var catalog: ChainModel.searchEffects(sourceCatalog, catalogQuery)
     readonly property var exclusions: control.exclusions?.[pipeline] || []
@@ -46,14 +55,17 @@ Item {
         })
     readonly property var chain: effects?.chains?.[pipeline] || []
     readonly property var selectedPlugin: (Array.isArray(chain) ? chain : []).find(plugin => plugin.id === selectedPluginId) || null
+    readonly property bool equalizerSelected: selectedPlugin?.pluginId === "equalizer" || selectedPlugin?.pluginId === "midside_equalizer"
+    readonly property var equalizerGlobalFields: ChainModel.equalizerGlobalFields(selectedPlugin?.pluginId)
+    readonly property var effectActions: ActionModel.actions(selectedPlugin?.pluginId)
     readonly property var values: effects?.selectedPluginId === selectedPluginId ? effects.selectedPluginValues || ({}) : lastKnownValues
     readonly property bool fieldSelectionCurrent: effects?.selectedPluginId === selectedPluginId && effects?.selectedPluginPage === fieldPage && (selectedPlugin?.pluginId !== "equalizer" && selectedPlugin?.pluginId !== "midside_equalizer" || effects?.selectedPluginBand === selectedBand && effects?.selectedPluginChannel === selectedChannel)
-    readonly property var fields: fieldSelectionCurrent ? effects.selectedPluginFields || [] : []
+    readonly property var fields: fieldSelectionCurrent ? (effects.selectedPluginFields || []).filter(field => !equalizerSelected || !["splitChannels", "viewLeftChannel", "viewMidChannel"].includes(field.name)) : []
     readonly property int fieldCount: effects?.selectedPluginId === selectedPluginId ? Number(effects.selectedPluginFieldCount) || 0 : 0
     readonly property int fieldPageCount: Math.max(1, Math.ceil(fieldCount / 12))
     readonly property var rows: Presentation.rows(effects, pipeline)
     readonly property string selectedPreset: pipeline === "input" ? selectedInputPreset : selectedOutputPreset
-    readonly property bool ready: Presentation.controlsReady(effects)
+    readonly property bool ready: Presentation.controlsReady(effects) && !control.busy
     readonly property bool enabledEffects: effects?.bypassKnown === true && effects.bypassed !== true
 
     implicitWidth: 600
@@ -73,6 +85,8 @@ Item {
         addingEffect = false;
         outputPickerOpen = false;
         confirmRemove = false;
+        confirmReset = false;
+        effectFileOpen = false;
         selectionSync.restart();
         return true;
     }
@@ -107,6 +121,7 @@ Item {
         }
         selectedPluginId = id;
         confirmRemove = false;
+        confirmReset = false;
         if (effects.selectedPluginId !== id)
             lastQueriedPluginId = "";
         selectionSync.restart();
@@ -135,10 +150,12 @@ Item {
     function changeChannel(next) {
         if (next === selectedChannel)
             return;
+        const viewProperty = selectedPlugin?.pluginId === "midside_equalizer" ? "viewMidChannel" : "viewLeftChannel";
+        if (!requestProperty(viewProperty, next === "left" || next === "mid"))
+            return;
         selectedChannel = next;
         fieldPage = 0;
         lastQueriedPluginId = "";
-        selectionSync.restart();
     }
 
     function requestProperty(name, value) {
@@ -148,6 +165,36 @@ Item {
         if (!result.accepted)
             NotificationService.showError("Effect could not be changed", result.message, AudioPanelService.targetScreenName, "audio-effect-property", "Sound");
         return result.accepted;
+    }
+
+    function requestEffectAction(action) {
+        if (!selectedPlugin || !controlReady)
+            return false;
+        const result = AudioService.runEffectsAction(pipeline, selectedPlugin.instance, action);
+        if (!result.accepted)
+            NotificationService.showError("Effect action failed", result.message, AudioPanelService.targetScreenName, "audio-effect-action", "Sound");
+        return result.accepted;
+    }
+
+    function openEffectFile(action) {
+        if (!selectedPlugin || !controlReady || !control.effectFilesSupported)
+            return false;
+        effectFileAction = action;
+        effectFilePipeline = pipeline;
+        effectFileInstance = selectedPlugin.instance;
+        effectFileError = "";
+        effectFileOpen = true;
+        return true;
+    }
+
+    function acceptEffectFile(paths) {
+        const path = String(paths?.[0] || "");
+        const result = AudioService.runEffectsFile(effectFilePipeline, effectFileInstance, effectFileAction, path);
+        if (!result.accepted) {
+            effectFileError = result.message;
+            return;
+        }
+        effectFileOpen = false;
     }
 
     function requestPreset(targetPipeline, preset) {
@@ -193,6 +240,10 @@ Item {
     }
 
     function handleEscape() {
+        if (effectFileOpen) {
+            effectFileOpen = false;
+            return true;
+        }
         if (section === "presets" && devicePresetView) {
             devicePresetView = false;
             return true;
@@ -207,6 +258,10 @@ Item {
         }
         if (confirmRemove) {
             confirmRemove = false;
+            return true;
+        }
+        if (confirmReset) {
+            confirmReset = false;
             return true;
         }
         if (section === "chain")
@@ -260,8 +315,21 @@ Item {
             lastKnownValues = ({});
         } else if (effects?.selectedPluginId === selectedPluginId && effects?.busy === false && effects?.state === "ready") {
             lastKnownValues = effects.selectedPluginValues || ({});
-            if ((selectedPlugin?.pluginId === "equalizer" || selectedPlugin?.pluginId === "midside_equalizer") && Number.isInteger(effects.selectedPluginValues?.numBands))
+            if ((selectedPlugin?.pluginId === "equalizer" || selectedPlugin?.pluginId === "midside_equalizer") && Number.isInteger(effects.selectedPluginValues?.numBands)) {
                 availableBandCount = Math.max(1, Math.min(32, effects.selectedPluginValues.numBands));
+                if (selectedBand >= availableBandCount) {
+                    selectedBand = availableBandCount - 1;
+                    lastQueriedPluginId = "";
+                }
+            }
+            const viewProperty = selectedPlugin?.pluginId === "midside_equalizer" ? "viewMidChannel" : "viewLeftChannel";
+            if (equalizerSelected && typeof effects.selectedPluginValues?.[viewProperty] === "boolean") {
+                const expected = selectedPlugin?.pluginId === "midside_equalizer" ? effects.selectedPluginValues[viewProperty] ? "mid" : "side" : effects.selectedPluginValues[viewProperty] ? "left" : "right";
+                if (selectedChannel !== expected) {
+                    selectedChannel = expected;
+                    lastQueriedPluginId = "";
+                }
+            }
         }
         selectionSync.restart();
     }
@@ -269,10 +337,13 @@ Item {
         addingEffect = false;
         outputPickerOpen = false;
         confirmRemove = false;
+        confirmReset = false;
+        effectFileOpen = false;
         selectionSync.restart();
     }
     onPipelineChanged: {
         outputPickerOpen = false;
+        effectFileOpen = false;
         selectionSync.restart();
     }
 
@@ -285,6 +356,17 @@ Item {
     Connections {
         target: EasyEffectsService
         function onResultOccurred(result) {
+            if (result?.kind === "plugin-property" && result.accepted && ["splitChannels", "viewLeftChannel", "viewMidChannel", "numBands"].concat(ActionModel.quickFields(root.selectedPlugin?.pluginId)).includes(result.propertyName) && result.plugin === root.selectedPlugin?.instance && result.pipeline === root.pipeline) {
+                root.lastQueriedPluginId = "";
+                selectionSync.restart();
+            }
+            if ((result?.kind === "effect-action" || result?.kind === "effect-file") && result.accepted) {
+                if (result.instance === root.selectedPlugin?.instance && result.pipeline === root.pipeline) {
+                    root.lastQueriedPluginId = "";
+                    selectionSync.restart();
+                }
+                NotificationService.showSuccess(result.kind === "effect-file" ? "Effect file ready" : "Effect updated", "", AudioPanelService.targetScreenName, "audio-effect-action-result", "Sound");
+            }
             if (result?.kind === "preset" && result.accepted) {
                 root.lastQueriedPluginId = "";
                 selectionSync.restart();
@@ -308,6 +390,21 @@ Item {
             root.catalogQuery = "";
             if (open)
                 Qt.callLater(() => catalogSearch.forceActiveFocus());
+        }
+
+        function onEffectsActionsRequested() {
+            if (root.selectedPlugin && root.ready && effectActionButton.visible)
+                effectActionMenu.openFor(effectActionButton, effectActionButton.width, effectActionButton.height);
+        }
+
+        function onEffectsSelectPluginRequested(id) {
+            if (root.chain.some(plugin => plugin.id === id))
+                root.selectPlugin(id);
+        }
+
+        function onEffectsFileRequested(action) {
+            if (root.effectActions.some(item => item.id === action))
+                root.openEffectFile(action);
         }
     }
 
@@ -1102,26 +1199,50 @@ Item {
                                 onActivated: root.requestControl("move-effect", root.selectedPlugin.instance, root.selectedPlugin.order + 1)
                             }
                             GlyphButton {
+                                id: effectActionButton
+                                Layout.preferredWidth: 32
+                                Layout.preferredHeight: 32
+                                glyph: "more"
+                                visible: root.control.effectActionsSupported === true || ActionModel.quickFields(root.selectedPlugin?.pluginId).length > 0
+                                enabled: root.ready
+                                accessibleName: "More effect actions"
+                                onActivated: effectActionMenu.openFor(effectActionButton, effectActionButton.width, effectActionButton.height)
+                            }
+                            GlyphButton {
                                 Layout.preferredWidth: 32
                                 Layout.preferredHeight: 32
                                 glyph: "close"
                                 enabled: root.controlReady
                                 accessibleName: "Remove effect"
-                                onActivated: root.confirmRemove = true
+                                onActivated: {
+                                    root.confirmReset = false;
+                                    root.confirmRemove = true;
+                                }
                             }
                             Item {
                                 Layout.fillWidth: true
                             }
                         }
 
+                        AudioEffectsOptionRow {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 44
+                            visible: root.equalizerSelected && root.values.splitChannels !== undefined
+                            title: "Split channels"
+                            description: root.selectedPlugin?.pluginId === "midside_equalizer" ? "Edit mid and side separately" : "Edit left and right separately"
+                            checked: root.values.splitChannels === true
+                            controlEnabled: root.ready
+                            onToggled: enabled => root.requestProperty("splitChannels", enabled)
+                        }
+
                         RowLayout {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 34
-                            visible: root.confirmRemove
+                            visible: root.confirmRemove || root.confirmReset
                             spacing: Design.space8
                             Text {
                                 Layout.fillWidth: true
-                                text: "Remove " + (root.selectedPlugin?.name || "effect") + "?"
+                                text: root.confirmReset ? "Reset " + (root.selectedPlugin?.name || "effect") + "?" : "Remove " + (root.selectedPlugin?.name || "effect") + "?"
                                 color: Theme.textPrimary
                                 font.family: Design.fontText
                                 font.pixelSize: Design.typeBody
@@ -1132,7 +1253,10 @@ Item {
                                 Layout.preferredHeight: 32
                                 baseColor: "transparent"
                                 accessibleName: "Cancel removal"
-                                onSurfaceActivated: root.confirmRemove = false
+                                onSurfaceActivated: {
+                                    root.confirmRemove = false;
+                                    root.confirmReset = false;
+                                }
                                 Text {
                                     anchors.centerIn: parent
                                     text: "Cancel"
@@ -1145,14 +1269,18 @@ Item {
                                 Layout.preferredWidth: 58
                                 Layout.preferredHeight: 32
                                 baseColor: "transparent"
-                                accessibleName: "Confirm effect removal"
+                                accessibleName: root.confirmReset ? "Confirm effect reset" : "Confirm effect removal"
                                 onSurfaceActivated: {
-                                    if (root.requestControl("remove-effect", root.selectedPlugin.instance, -1))
+                                    if (root.confirmReset) {
+                                        if (root.requestEffectAction("reset"))
+                                            root.confirmReset = false;
+                                    } else if (root.requestControl("remove-effect", root.selectedPlugin.instance, -1)) {
                                         root.confirmRemove = false;
+                                    }
                                 }
                                 Text {
                                     anchors.centerIn: parent
-                                    text: "Remove"
+                                    text: root.confirmReset ? "Reset" : "Remove"
                                     color: Theme.danger
                                     font.family: Design.fontText
                                     font.pixelSize: Design.typeCaption
@@ -1162,37 +1290,28 @@ Item {
 
                         RowLayout {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 32
-                            visible: root.selectedPlugin?.pluginId === "equalizer" || root.selectedPlugin?.pluginId === "midside_equalizer"
+                            Layout.preferredHeight: 164
+                            visible: root.equalizerSelected
                             spacing: Design.space4
-                            GlyphButton {
-                                Layout.preferredWidth: 30
-                                Layout.preferredHeight: 30
-                                glyph: "chevronLeft"
-                                enabled: root.selectedBand > 0
-                                accessibleName: "Previous equalizer band"
-                                onActivated: root.changeBand(root.selectedBand - 1)
-                            }
                             Text {
-                                text: "Band " + (root.selectedBand + 1)
+                                text: "Band"
                                 color: Theme.textSecondary
                                 font.family: Design.fontText
-                                font.pixelSize: Design.typeBody
+                                font.pixelSize: Design.typeCaption
                             }
-                            GlyphButton {
-                                Layout.preferredWidth: 30
-                                Layout.preferredHeight: 30
-                                glyph: "chevronLeft"
-                                glyphRotation: 180
-                                enabled: root.selectedBand < root.availableBandCount - 1
-                                accessibleName: "Next equalizer band"
-                                onActivated: root.changeBand(root.selectedBand + 1)
-                            }
-                            Item {
+                            AudioEffectBandStrip {
                                 Layout.fillWidth: true
+                                Layout.preferredHeight: 164
+                                bandCount: root.availableBandCount
+                                selectedBand: root.selectedBand
+                                channel: root.selectedChannel
+                                values: root.values
+                                editingEnabled: root.ready
+                                onBandSelected: index => root.changeBand(index)
+                                onFrequencyEdited: (name, value) => root.requestProperty(name, value)
                             }
                             Text {
-                                text: root.selectedChannel.charAt(0).toUpperCase() + root.selectedChannel.slice(1)
+                                text: root.values.splitChannels === true ? root.selectedChannel.charAt(0).toUpperCase() + root.selectedChannel.slice(1) : "Both"
                                 color: Theme.textSecondary
                                 font.family: Design.fontText
                                 font.pixelSize: Design.typeBody
@@ -1201,6 +1320,7 @@ Item {
                                 Layout.preferredWidth: 30
                                 Layout.preferredHeight: 30
                                 glyph: root.selectedChannel === "left" || root.selectedChannel === "mid" ? "chevronRight" : "chevronLeft"
+                                visible: root.values.splitChannels === true
                                 accessibleName: "Switch equalizer channel"
                                 onActivated: root.changeChannel(root.selectedPlugin?.pluginId === "midside_equalizer" ? root.selectedChannel === "mid" ? "side" : "mid" : root.selectedChannel === "left" ? "right" : "left")
                             }
@@ -1250,16 +1370,46 @@ Item {
                             Column {
                                 id: detailColumn
                                 width: detailScroll.width - Design.space8
-                                spacing: Design.space2
-                                Repeater {
-                                    model: root.fields
-                                    AudioEffectParameterRow {
-                                        required property var modelData
-                                        width: detailColumn.width
-                                        field: modelData
-                                        value: root.values[modelData.name]
-                                        editingEnabled: root.ready
-                                        onEditRequested: (name, value) => root.requestProperty(name, value)
+                                spacing: Design.space8
+                                Grid {
+                                    width: parent.width
+                                    visible: root.equalizerSelected
+                                    columns: 2
+                                    columnSpacing: Design.space16
+                                    rowSpacing: Design.space8
+                                    Repeater {
+                                        model: root.equalizerGlobalFields
+                                        AudioEffectParameterRow {
+                                            required property var modelData
+                                            width: (detailColumn.width - Design.space16) / 2
+                                            field: modelData
+                                            value: root.values[modelData.name]
+                                            editingEnabled: root.ready
+                                            onEditRequested: (name, value) => root.requestProperty(name, value)
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    width: parent.width
+                                    height: 1
+                                    visible: root.equalizerSelected
+                                    color: Theme.separator
+                                }
+                                Grid {
+                                    width: parent.width
+                                    columns: 2
+                                    columnSpacing: Design.space16
+                                    rowSpacing: Design.space8
+                                    Repeater {
+                                        model: root.fields
+                                        AudioEffectParameterRow {
+                                            required property var modelData
+                                            width: (detailColumn.width - Design.space16) / 2
+                                            field: modelData
+                                            value: root.values[modelData.name]
+                                            editingEnabled: root.ready
+                                            onEditRequested: (name, value) => root.requestProperty(name, value)
+                                        }
                                     }
                                 }
                             }
@@ -1280,5 +1430,98 @@ Item {
         confirmLabel: "Save"
         validator: value => ControlModel.presetName(value).length > 0 ? "" : "Use a name without slashes or a leading dot."
         submitHandler: value => AudioService.saveEffectsPreset(root.pipeline, value)
+    }
+
+    ContextMenu {
+        id: effectActionMenu
+        maxHeight: 360
+        actions: root.effectActions.map(action => Object.assign({}, action, {
+                enabled: action.property ? root.values[action.property] !== undefined && root.ready : action.id.startsWith("import") || action.id.startsWith("export") ? root.control.effectFilesSupported === true : root.control.effectActionsSupported === true,
+                shortcut: action.property && root.values[action.property] !== undefined ? root.values[action.property] === true ? "On" : "Off" : ""
+            }))
+        onActionTriggered: action => {
+            if (action.startsWith("toggle:")) {
+                const property = action.slice(7);
+                if (ActionModel.quickFields(root.selectedPlugin?.pluginId).includes(property))
+                    root.requestProperty(property, root.values[property] !== true);
+            } else if (["import-apo", "import-graphic", "export-apo", "import-impulse", "import-model"].includes(action))
+                root.openEffectFile(action);
+            else if (action === "reset") {
+                root.confirmRemove = false;
+                root.confirmReset = true;
+            } else
+                root.requestEffectAction(action);
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        z: 20
+        active: root.effectFileOpen
+        sourceComponent: Component {
+            Rectangle {
+                color: Theme.glassPanelInnerOpaque
+
+                MouseArea {
+                    anchors.fill: parent
+                }
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: Design.space12
+                    spacing: Design.space8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 40
+                        spacing: Design.space8
+                        GlyphButton {
+                            Layout.preferredWidth: 36
+                            Layout.preferredHeight: 36
+                            glyph: "chevronLeft"
+                            accessibleName: "Back to effect"
+                            onActivated: root.effectFileOpen = false
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.effectFileAction === "import-graphic" ? "Import GraphicEQ" : root.effectFileAction === "export-apo" ? "Export APO" : root.effectFileAction === "import-impulse" ? "Import impulse" : root.effectFileAction === "import-model" ? "Import model" : "Import APO"
+                            color: Theme.textPrimary
+                            font.family: Design.fontText
+                            font.pixelSize: Design.typeTitle
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    FilePicker {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        mode: root.effectFileAction === "export-apo" ? "save" : "files"
+                        initialPath: (Quickshell.env("HOME") || "/") + "/Downloads"
+                        maximumSelection: 1
+                        fileFilters: root.effectFileAction === "import-impulse" ? [
+                            {
+                                name: "Impulse files",
+                                patterns: ["*.irs", "*.wav", "*.sofa"]
+                            }
+                        ] : root.effectFileAction === "import-model" ? [
+                            {
+                                name: "RNNoise models",
+                                patterns: ["*.rnnn"]
+                            }
+                        ] : [
+                            {
+                                name: "Text files",
+                                patterns: ["*.txt"]
+                            }
+                        ]
+                        suggestedName: root.effectFileAction === "export-apo" ? "equalizer.txt" : ""
+                        acceptLabel: root.effectFileAction === "export-apo" ? "Export" : "Import"
+                        externalError: root.effectFileError
+                        onAccepted: paths => root.acceptEffectFile(paths)
+                        onCanceled: root.effectFileOpen = false
+                    }
+                }
+            }
+        }
     }
 }

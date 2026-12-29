@@ -14,6 +14,7 @@ Singleton {
     property var queue: []
     property var history: []
     property bool doNotDisturb: false
+    property bool sharePopupsSuppressed: false
     property bool historyLoaded: false
     property bool historyClearedBeforeLoad: false
     property bool dndChangedBeforeLoad: false
@@ -34,7 +35,7 @@ Singleton {
         sequence += 1;
         const source = Object.assign({}, request || ({}));
         source.screenName = ScreenService.resolve(source.screenName || "");
-        if (doNotDisturb) {
+        if (doNotDisturb || sharePopupsSuppressed) {
             const notice = NotificationModel.normalize(source, Date.now(), sequence);
             if (!notice)
                 return "";

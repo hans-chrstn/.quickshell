@@ -74,4 +74,19 @@ TestCase {
         ]);
         verify(!Control.parseAutoloadList("ok:%GG").accepted);
     }
+
+    function test_effectActionsAndFilesValidateTargets() {
+        compare(Control.parseResponse("qs-ee-v1:chain,exclusions,effect-actions,effect-files").payload, "chain,exclusions,effect-actions,effect-files");
+        compare(Control.effectActionCommand("output", "equalizer#0", "sort"), "qs_effect_action:output:equalizer#0:sort");
+        compare(Control.effectActionCommand("input", "rnnoise#1", "reset"), "qs_effect_action:input:rnnoise#1:reset");
+        compare(Control.effectActionCommand("output", "equalizer#0", "delete"), "");
+        compare(Control.effectFileCommand("output", "equalizer#0", "import-apo", "/tmp/filters.txt"), "qs_effect_file:output:equalizer#0:import-apo:%2Ftmp%2Ffilters.txt");
+        compare(Control.effectFileCommand("input", "midside_equalizer#2", "export-apo", "/tmp/left right.txt"), "qs_effect_file:input:midside_equalizer#2:export-apo:%2Ftmp%2Fleft%20right.txt");
+        compare(Control.effectFileCommand("output", "convolver#0", "import-impulse", "/tmp/room.wav"), "qs_effect_file:output:convolver#0:import-impulse:%2Ftmp%2Froom.wav");
+        compare(Control.effectFileCommand("input", "rnnoise#0", "import-model", "/tmp/voice.rnnn"), "qs_effect_file:input:rnnoise#0:import-model:%2Ftmp%2Fvoice.rnnn");
+        compare(Control.effectFileCommand("input", "convolver#0", "import-model", "/tmp/voice.rnnn"), "");
+        compare(Control.effectFileCommand("input", "compressor#0", "import-apo", "/tmp/a.txt"), "");
+        compare(Control.effectFileCommand("input", "equalizer#0", "import-apo", "relative.txt"), "");
+        compare(Control.effectFileCommand("input", "equalizer#0", "import-apo", "/tmp/a.png"), "");
+    }
 }

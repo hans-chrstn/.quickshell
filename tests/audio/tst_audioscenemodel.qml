@@ -54,9 +54,28 @@ TestCase {
             inputDeviceKey: "input-device:microphone",
             outputCeiling: 0.8,
             inputCeiling: 0.6,
+            outputVolume: null,
+            inputVolume: null,
+            outputMuted: null,
+            inputMuted: null,
             applicationMixers: []
         });
         verify(!JSON.stringify(captured.scene).includes("presetContents"));
+    }
+
+    function test_detailedSceneRestoresExactLevelsAndMute() {
+        const scene = AudioSceneModel.normalizedScene(Object.assign({}, AudioSceneModel.capture("Studio", context(), [], "1").scene, {
+            outputCeiling: null,
+            inputCeiling: null,
+            outputVolume: 0.8,
+            inputVolume: 0.6,
+            outputMuted: true,
+            inputMuted: false
+        }));
+        const plan = AudioSceneModel.applyPlan(scene, context());
+        verify(plan.accepted);
+        verify(plan.steps.some(step => step.kind === "volume" && step.role === "output" && step.value === 0.8));
+        verify(plan.steps.some(step => step.kind === "mute" && step.role === "output" && step.value === true));
     }
 
     function test_captureOmitsAnActivePresetMissingFromInventory() {

@@ -315,6 +315,7 @@ FocusScope {
             sourceComponent: Component {
                 TopIslandLauncher {
                     expanded: root.displayExpanded
+                    screenName: root.screenName
                 }
             }
         }

@@ -6,13 +6,13 @@ QtObject {
     id: root
 
     readonly property bool ready: Pipewire.ready
-    readonly property var rawOutputNode: Pipewire.defaultAudioSink
-    readonly property var rawInputNode: Pipewire.defaultAudioSource
+    readonly property var rawOutputNode: Pipewire.defaultAudioSink ?? null
+    readonly property var rawInputNode: Pipewire.defaultAudioSource ?? null
     readonly property var availableNodes: Pipewire.nodes?.values || []
     readonly property var outputResolution: EasyEffectsPathModel.resolution("output", rawOutputNode, availableNodes)
     readonly property var inputResolution: EasyEffectsPathModel.resolution("input", rawInputNode, availableNodes)
-    readonly property var outputNode: nodeById(outputResolution.targetId) || rawOutputNode
-    readonly property var inputNode: nodeById(inputResolution.targetId) || rawInputNode
+    readonly property var outputNode: nodeById(outputResolution.targetId) || rawOutputNode || null
+    readonly property var inputNode: nodeById(inputResolution.targetId) || rawInputNode || null
     readonly property var trackedNodes: {
         const result = [];
         if (outputNode)
@@ -147,6 +147,13 @@ QtObject {
     }
 
     Component.onCompleted: schedulePublish()
+    Component.onDestruction: {
+        outputNodeChanges.target = null;
+        outputAudioChanges.target = null;
+        inputNodeChanges.target = null;
+        inputAudioChanges.target = null;
+        tracker.objects = [];
+    }
 
     property Connections pipewireChanges: Connections {
         target: Pipewire
@@ -173,7 +180,7 @@ QtObject {
     }
 
     property Connections outputNodeChanges: Connections {
-        target: root.outputNode
+        target: root.outputNode ?? null
         ignoreUnknownSignals: true
 
         function onReadyChanged() {
@@ -194,7 +201,7 @@ QtObject {
     }
 
     property Connections inputNodeChanges: Connections {
-        target: root.inputNode
+        target: root.inputNode ?? null
         ignoreUnknownSignals: true
 
         function onReadyChanged() {
@@ -215,7 +222,7 @@ QtObject {
     }
 
     property PwObjectTracker tracker: PwObjectTracker {
-        objects: root.trackedNodes
+        objects: root.trackedNodes || []
     }
 
     property Timer publishDebounce: Timer {

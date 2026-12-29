@@ -33,24 +33,9 @@ Item {
                 color: Theme.overlay
             }
 
-            Image {
-                id: previewImage
+            SourceThumbnail {
                 anchors.fill: parent
-                source: root.output.preview || ""
-                visible: status === Image.Ready
-                fillMode: Image.PreserveAspectFit
-                asynchronous: false
-                cache: false
-                smooth: true
-            }
-
-            IslandGlyph {
-                anchors.centerIn: parent
-                visible: previewImage.status !== Image.Ready
-                name: "monitor"
-                width: 38
-                height: 38
-                glyphColor: Theme.textSecondary
+                sourceUrl: root.output.preview || ""
             }
 
             Text {

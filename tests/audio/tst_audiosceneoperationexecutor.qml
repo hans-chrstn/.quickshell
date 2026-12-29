@@ -96,6 +96,25 @@ TestCase {
         };
     }
 
+    function requestMuted(role, value) {
+        requests = requests.concat([
+            {
+                kind: "mute",
+                role: role,
+                value: value
+            }
+        ]);
+        if (role === "output")
+            outputPending = pending("output", true);
+        else
+            inputPending = pending("input", true);
+        return {
+            accepted: true,
+            code: "queued",
+            sequence: ++requestSequence
+        };
+    }
+
     function requestApplicationVolume(groupKey, value) {
         requests = requests.concat([
             {
@@ -138,6 +157,7 @@ TestCase {
         requestDevice: testCase.requestDevice
         requestPreset: testCase.requestPreset
         requestVolume: testCase.requestVolume
+        requestMuted: testCase.requestMuted
         applications: testCase.applications
         requestApplicationVolume: testCase.requestApplicationVolume
         requestApplicationMuted: testCase.requestApplicationMuted
@@ -227,6 +247,27 @@ TestCase {
         };
         compare(completedSpy.count, 2);
         compare(completedSpy.signalArguments[1][1].rollbackStep.value, false);
+    }
+
+    function test_masterMuteWaitsForObservedStateAndCanRollback() {
+        outputState = Object.assign({}, outputState, {
+            muted: false
+        });
+        verify(executor.run({
+            kind: "mute",
+            role: "output",
+            value: true
+        }, 21, false));
+        compare(completedSpy.count, 0);
+        compare(requests[0].kind, "mute");
+        compare(requests[0].value, true);
+        outputPending = pending("output", false);
+        outputState = Object.assign({}, outputState, {
+            muted: true
+        });
+        compare(completedSpy.count, 1);
+        compare(completedSpy.signalArguments[0][1].rollbackStep.kind, "mute");
+        compare(completedSpy.signalArguments[0][1].rollbackStep.value, false);
     }
 
     function test_deviceWaitsForMatchingAuthoritativeConfirmation() {

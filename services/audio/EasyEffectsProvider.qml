@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "EasyEffectsProtocol.js" as EasyEffectsProtocol
 import "EasyEffectsChainModel.js" as EasyEffectsChainModel
+import "EasyEffectsActionModel.js" as EasyEffectsActionModel
 
 Item {
     id: root
@@ -37,6 +38,7 @@ Item {
         })
     property string selectedPluginId: ""
     property var selectedPluginValues: ({})
+    property var bandFrequencyCache: ({})
     property var selectedPluginFields: []
     property int selectedPluginFieldCount: 0
     property int selectedPluginPage: -1
@@ -87,6 +89,7 @@ Item {
         activeOutputPresetKnown = false;
         activeInputPresetKnown = false;
         selectedPluginValues = ({});
+        bandFrequencyCache = ({});
         selectedPluginFields = [];
         selectedPluginFieldCount = 0;
         selectedPluginPage = -1;
@@ -94,6 +97,7 @@ Item {
 
     function updateChains(contents) {
         chains = EasyEffectsChainModel.fromConfig(contents);
+        bandFrequencyCache = ({});
         configExclusions = EasyEffectsChainModel.exclusionsFromConfig(contents);
         if (selectedPluginId.length > 0 && !findPlugin(selectedPluginId)) {
             selectedPluginId = "";
@@ -161,6 +165,14 @@ Item {
         return control.savePreset(pipeline, preset);
     }
 
+    function effectAction(pipeline, instance, action) {
+        return control.effectAction(pipeline, instance, action);
+    }
+
+    function effectFile(pipeline, instance, action, path) {
+        return control.effectFile(pipeline, instance, action, path);
+    }
+
     function queryPlugin(id, page, band, channel) {
         const plugin = findPlugin(id);
         if (!plugin)
@@ -173,22 +185,29 @@ Item {
         busy = true;
         selectedPluginId = plugin.id;
         selectedPluginValues = ({});
-        const allFields = EasyEffectsChainModel.propertyFields(plugin.pluginId, propertyCatalog, band, channel).filter(field => field.name !== "bypass");
+        const equalizerGlobalNames = EasyEffectsChainModel.equalizerGlobalFields(plugin.pluginId).map(field => field.name);
+        const allFields = EasyEffectsChainModel.propertyFields(plugin.pluginId, propertyCatalog, band, channel).filter(field => field.name !== "bypass" && !equalizerGlobalNames.includes(field.name));
         const selectedPage = Math.max(0, Math.min(Math.ceil(allFields.length / 12) - 1, Math.trunc(Number(page) || 0)));
         selectedPluginFields = allFields.slice(selectedPage * 12, selectedPage * 12 + 12);
         selectedPluginFieldCount = allFields.length;
         selectedPluginPage = selectedPage;
         selectedPluginBand = Math.trunc(Number(band) || 0);
         selectedPluginChannel = String(channel || "");
+        const frequencyCacheKey = plugin.id + "|" + selectedPluginChannel;
+        const cachedFrequencies = bandFrequencyCache[frequencyCacheKey] || ({});
+        const baselineNames = (plugin.pluginId === "equalizer" ? ["bypass", "splitChannels", "viewLeftChannel"] : plugin.pluginId === "midside_equalizer" ? ["bypass", "splitChannels", "viewMidChannel"] : ["bypass"]).concat(equalizerGlobalNames, EasyEffectsActionModel.quickFields(plugin.pluginId));
+        const baselineFields = baselineNames.map(name => EasyEffectsChainModel.propertyField(plugin.pluginId, name, propertyCatalog)).filter(field => field !== null && !selectedPluginFields.some(selected => selected.name === field.name));
         operation = {
             token: sequence,
             kind: "plugin-scan",
             phase: "querying",
             pipeline: plugin.id.split(":")[0],
             plugin: plugin.instance,
-            fields: EasyEffectsChainModel.propertyField(plugin.pluginId, "bypass", propertyCatalog) ? [EasyEffectsChainModel.propertyField(plugin.pluginId, "bypass", propertyCatalog)].concat(selectedPluginFields) : selectedPluginFields,
+            fields: baselineFields.concat(selectedPluginFields),
             fieldIndex: 0,
-            values: ({})
+            values: ({}),
+            frequencyCacheKey: frequencyCacheKey,
+            cachedFrequencies: cachedFrequencies
         };
         if (!requestNextProperty()) {
             finish(false, "request-unavailable", "Effect details could not be read.");
@@ -215,7 +234,7 @@ Item {
         if (!field)
             return response(false, "property-unavailable", "This effect control is unavailable.");
         const parsed = EasyEffectsChainModel.parseProperty(value, field.type);
-        if (!parsed.valid || field.type === "enum" && field.choices.length > 0 && !field.choices.some(choice => choice.value === parsed.value))
+        if (!parsed.valid || field.type === "enum" && field.choices.length > 0 && !field.choices.some(choice => choice.value === parsed.value) || field.slider && (parsed.value < field.slider.minimum || parsed.value > field.slider.maximum))
             return response(false, "invalid-value", "Enter a valid value for this effect.");
         if (busy || !serverReady)
             return response(false, "server-unavailable", "EasyEffects is busy or unavailable.");
@@ -408,6 +427,19 @@ Item {
                         [field.name]: parsed.value
                     })
                 });
+            if (field.name === "numBands" && parsed.valid && (operation.plugin.startsWith("equalizer#") || operation.plugin.startsWith("midside_equalizer#"))) {
+                const count = Math.max(1, Math.min(32, parsed.value));
+                const channel = selectedPluginChannel;
+                const missing = [];
+                for (let index = 0; index < count; index++) {
+                    const name = channel + ":band" + index + "Frequency";
+                    if (operation.cachedFrequencies[name] === undefined && !operation.fields.some(item => item.name === name))
+                        missing.push(EasyEffectsChainModel.propertyField(operation.plugin.split("#")[0], name, propertyCatalog, index, channel));
+                }
+                publishOperation({
+                    fields: operation.fields.concat(missing.filter(item => item !== null))
+                });
+            }
             publishOperation({
                 fieldIndex: operation.fieldIndex + 1
             });
@@ -415,7 +447,17 @@ Item {
                 if (!requestNextProperty())
                     finish(false, "request-unavailable", "Effect details could not be read.");
             } else {
-                selectedPluginValues = operation.values;
+                selectedPluginValues = Object.assign({}, operation.cachedFrequencies, operation.values);
+                if (operation.plugin.startsWith("equalizer#") || operation.plugin.startsWith("midside_equalizer#")) {
+                    const frequencies = Object.assign({}, operation.cachedFrequencies);
+                    for (const [name, value] of Object.entries(operation.values)) {
+                        if (/^(left|right|mid|side):band[0-9]{1,2}Frequency$/.test(name))
+                            frequencies[name] = value;
+                    }
+                    bandFrequencyCache = Object.assign({}, bandFrequencyCache, {
+                        [operation.frequencyCacheKey]: frequencies
+                    });
+                }
                 finish(true, "read", "");
             }
             return;
@@ -435,6 +477,14 @@ Item {
                 selectedPluginValues = Object.assign({}, selectedPluginValues, {
                     [operation.propertyName]: parsed.value
                 });
+            if (/^(left|right|mid|side):band[0-9]{1,2}Frequency$/.test(operation.propertyName)) {
+                const key = operation.pipeline + ":" + operation.plugin + "|" + operation.propertyName.split(":")[0];
+                bandFrequencyCache = Object.assign({}, bandFrequencyCache, {
+                    [key]: Object.assign({}, bandFrequencyCache[key] || ({}), {
+                        [operation.propertyName]: parsed.value
+                    })
+                });
+            }
             finish(true, "confirmed", "");
             return;
         }
@@ -595,6 +645,8 @@ Item {
         error = success ? "" : message;
         if (!success && completedOperation?.kind === "refresh")
             clearRuntimeState();
+        if (success && completedOperation?.kind === "preset")
+            bandFrequencyCache = ({});
         if (success) {
             state = capability.running ? "ready" : capability.installed ? "stopped" : "unavailable";
             revision += 1;
@@ -652,6 +704,8 @@ Item {
                 outputRouteSupported: control.outputRouteSupported,
                 outputRoute: Object.assign({}, control.outputRoute),
                 autoloadSupported: control.autoloadSupported,
+                effectActionsSupported: control.effectActionsSupported,
+                effectFilesSupported: control.effectFilesSupported,
                 autoload: {
                     input: control.autoload.input.slice(),
                     output: control.autoload.output.slice()
@@ -706,6 +760,8 @@ Item {
         socketPath: root.socketPath
         enabled: root.serverReady
         onResultOccurred: result => {
+            if (result.accepted && ["effect-action", "effect-file", "add-effect", "remove-effect"].includes(result.kind))
+                root.bandFrequencyCache = ({});
             root.resultOccurred(result);
             if (result.kind === "preset-save" && result.accepted)
                 Qt.callLater(root.refresh);

@@ -241,7 +241,7 @@ PanelWindow {
             LifecycleLoader {
                 id: regularPage
                 x: pageViewport.width - width
-                width: Math.min(ControlCenterService.currentItem === "settings" ? Design.controlSettingsBodyWidth : Design.controlBodyWidth, pageViewport.width)
+                width: Math.min(root.bodyWidth, pageViewport.width)
                 height: parent.height
                 resourceId: "control-center." + (ControlCenterService.currentItem || "none") + "." + root.screenName
                 owner: "control-center"

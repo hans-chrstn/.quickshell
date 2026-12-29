@@ -11,6 +11,8 @@ Item {
 
     function pageSource(pageId) {
         switch (pageId) {
+        case "displays":
+            return Qt.resolvedUrl("DisplaySettingsPage.qml");
         case "wallpaper":
             return Qt.resolvedUrl("WallpaperSettingsPage.qml");
         case "wallpaper_options":
@@ -33,6 +35,20 @@ Item {
             return Qt.resolvedUrl("MusicSourcesPage.qml");
         case "behavior":
             return Qt.resolvedUrl("BehaviorSettingsPage.qml");
+        case "launcher_search":
+            return Qt.resolvedUrl("LauncherSearchPage.qml");
+        case "focus_cue":
+            return Qt.resolvedUrl("WindowFocusSettingsPage.qml");
+        case "workspace_contexts":
+            return Qt.resolvedUrl("WorkspaceContextsPage.qml");
+        case "window_rules":
+            return Qt.resolvedUrl("WindowRulesPage.qml");
+        case "audio_automations":
+            return Qt.resolvedUrl("AudioAutomationsPage.qml");
+        case "shortcuts":
+            return Qt.resolvedUrl("ShortcutExplorerPage.qml");
+        case "privacy":
+            return Qt.resolvedUrl("PrivacySettingsPage.qml");
         case "default_apps":
             return Qt.resolvedUrl("DefaultAppsPage.qml");
         case "analytics_lifecycle":

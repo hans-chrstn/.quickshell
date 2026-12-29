@@ -15,16 +15,17 @@ function summary(scene) {
     const parts = [];
     const outputPreset = text(scene?.outputPreset).trim();
     const inputPreset = text(scene?.inputPreset).trim();
-    if (outputPreset.length > 0)
-        parts.push(outputPreset + " output");
-    if (inputPreset.length > 0)
-        parts.push(inputPreset + " input");
+    if (outputPreset.length > 0 || inputPreset.length > 0)
+        parts.push(outputPreset.length > 0 && inputPreset.length > 0 ? "Both effect chains" : outputPreset.length > 0 ? "Output effects" : "Input effects");
     const mixerCount = Array.isArray(scene?.applicationMixers) ? scene.applicationMixers.length : 0;
     if (mixerCount > 0)
         parts.push(mixerCount + (mixerCount === 1 ? " app" : " apps"));
-    const levels = [percent(scene?.outputCeiling), percent(scene?.inputCeiling)].filter(value => value.length > 0);
-    if (levels.length > 0)
-        parts.push(levels.join(" / "));
+    const outputLevel = percent(scene?.outputVolume ?? scene?.outputCeiling);
+    const inputLevel = percent(scene?.inputVolume ?? scene?.inputCeiling);
+    if (outputLevel)
+        parts.push("Output " + outputLevel);
+    if (inputLevel)
+        parts.push("Input " + inputLevel);
     if (parts.length === 0)
         return "Saved devices";
     return parts.join("  ·  ");

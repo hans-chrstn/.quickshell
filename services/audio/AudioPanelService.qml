@@ -9,6 +9,9 @@ Singleton {
     id: root
 
     signal effectsCatalogRequested(bool open)
+    signal effectsActionsRequested
+    signal effectsSelectPluginRequested(string id)
+    signal effectsFileRequested(string action)
     property bool opened: false
     property bool closing: false
     property string targetScreenName: ""
@@ -76,6 +79,27 @@ Singleton {
         if (!opened || currentPage !== "effects" || effectsSection !== "chain")
             return false;
         effectsCatalogRequested(open === true);
+        return true;
+    }
+
+    function showEffectsActions() {
+        if (!opened || currentPage !== "effects" || effectsSection !== "chain")
+            return false;
+        effectsActionsRequested();
+        return true;
+    }
+
+    function selectEffectsPlugin(id) {
+        if (!opened || currentPage !== "effects" || effectsSection !== "chain" || String(id || "").length === 0)
+            return false;
+        effectsSelectPluginRequested(id);
+        return true;
+    }
+
+    function showEffectsFile(action) {
+        if (!opened || currentPage !== "effects" || effectsSection !== "chain" || !["import-apo", "import-graphic", "export-apo", "import-impulse", "import-model"].includes(action))
+            return false;
+        effectsFileRequested(action);
         return true;
     }
 

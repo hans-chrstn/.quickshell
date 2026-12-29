@@ -13,6 +13,8 @@ Popup {
     property bool originRight: true
     property int preferredIndex: -1
     property int maxHeight: 0
+    property bool triggering: false
+    readonly property bool richActions: actions.some(action => Boolean(action?.icon || action?.subtitle))
     signal actionTriggered(string actionId)
 
     function firstEnabledIndex() {
@@ -58,10 +60,14 @@ Popup {
 
     function trigger(index) {
         const action = actions[index];
-        if (!action || action.enabled === false)
+        if (!action || action.enabled === false || triggering)
             return;
-        close();
-        actionTriggered(String(action.id || ""));
+        triggering = true;
+        const id = String(action.id || "");
+        Qt.callLater(() => {
+            root.close();
+            root.actionTriggered(id);
+        });
     }
 
     function openFor(sourceItem, localX, localY) {
@@ -80,15 +86,17 @@ Popup {
     }
 
     parent: Overlay.overlay
-    modal: false
+    modal: true
+    dim: false
     focus: true
     padding: 6
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    implicitWidth: 214
+    implicitWidth: richActions ? 300 : 240
     implicitHeight: Math.min(menuColumn.implicitHeight + topPadding + bottomPadding, maxHeight > 0 ? maxHeight : Infinity)
     transformOrigin: originRight ? Item.TopRight : Item.TopLeft
 
     onClosed: {
+        triggering = false;
         currentIndex = -1;
         if (returnFocusItem)
             returnFocusItem.forceActiveFocus();
@@ -143,7 +151,7 @@ Popup {
         radius: Design.radiusGrouped
         color: Theme.surfaceRaised
         border.width: 1
-        border.color: Theme.separatorStrong
+        border.color: Theme.glassPanelStroke
     }
 
     contentItem: Flickable {

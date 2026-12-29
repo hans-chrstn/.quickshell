@@ -230,7 +230,7 @@ The following properties can be modified or queried via the [local server](../us
 | **equalizer** | `inputGain` | Double | `0` |
 | **equalizer** | `outputGain` | Double | `0` |
 | **equalizer** | `numBands` | Int | `32` |
-| **equalizer** | `mode` | Enum | `0` <br><small>(Choices: 0: `IIR`, 1: `FIR`, 2: `FFT`, 3: `SPM`)</small> |
+| **equalizer** | `mode` | Enum | `0` <br><small>(Choices: 0: `IIR`, 1: `FIR`, 2: `FFT`, 3: `SPM`, 4: `MP FIR`, 5: `MP FFT`, 6: `MP SPM`)</small> |
 | **equalizer** | `splitChannels` | Bool | `false` |
 | **equalizer** | `balance` | Double | `0` |
 | **equalizer** | `pitchLeft` | Double | `0` |
@@ -385,7 +385,7 @@ The following properties can be modified or queried via the [local server](../us
 | **midside_equalizer** | `inputGain` | Double | `0` |
 | **midside_equalizer** | `outputGain` | Double | `0` |
 | **midside_equalizer** | `numBands` | Int | `32` |
-| **midside_equalizer** | `mode` | Enum | `0` <br><small>(Choices: 0: `IIR`, 1: `FIR`, 2: `FFT`, 3: `SPM`)</small> |
+| **midside_equalizer** | `mode` | Enum | `0` <br><small>(Choices: 0: `IIR`, 1: `FIR`, 2: `FFT`, 3: `SPM`, 4: `MP FIR`, 5: `MP FFT`, 6: `MP SPM`)</small> |
 | **midside_equalizer** | `splitChannels` | Bool | `false` |
 | **midside_equalizer** | `balance` | Double | `0` |
 | **midside_equalizer** | `pitchMid` | Double | `0` |

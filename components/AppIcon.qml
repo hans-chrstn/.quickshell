@@ -9,6 +9,7 @@ Item {
     required property string name
     property var icon: ""
     property int iconSize: 28
+    property bool animateLoad: true
 
     implicitWidth: iconSize
     implicitHeight: iconSize
@@ -52,6 +53,7 @@ Item {
         opacity: status === Image.Ready ? 1 : 0
 
         Behavior on opacity {
+            enabled: root.animateLoad && !Design.reducedMotion
             NumberAnimation {
                 duration: Design.motionStateDuration
             }

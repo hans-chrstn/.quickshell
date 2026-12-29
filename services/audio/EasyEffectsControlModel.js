@@ -85,6 +85,24 @@ function savePresetCommand(target, presetValue) {
     return pipe && preset ? "qs_preset_save:" + pipe + ":" + encodeURIComponent(preset) : "";
 }
 
+function effectActionCommand(target, effectInstance, action) {
+    const pipe = pipeline(target);
+    const id = instance(effectInstance);
+    const allowed = ["reset", "flat", "frequencies", "sort", "reset-history"];
+    return pipe && id && allowed.includes(action) ? "qs_effect_action:" + pipe + ":" + id + ":" + action : "";
+}
+
+function effectFileCommand(target, effectInstance, action, pathValue) {
+    const pipe = pipeline(target);
+    const id = instance(effectInstance);
+    const path = String(pathValue || "");
+    const allowed = /^(equalizer|midside_equalizer)#[0-9]{1,3}$/.test(id) && ["import-apo", "import-graphic", "export-apo"].includes(action) && /\.txt$/i.test(path) || /^convolver#[0-9]{1,3}$/.test(id) && action === "import-impulse" && /\.(irs|wav|sofa)$/i.test(path) || /^rnnoise#[0-9]{1,3}$/.test(id) && action === "import-model" && /\.rnnn$/i.test(path);
+    if (!pipe || !allowed || path.length === 0 || path.length > 512 || !path.startsWith("/") || /[\x00-\x1f\x7f]/.test(path))
+        return "";
+    const command = "qs_effect_file:" + pipe + ":" + id + ":" + action + ":" + encodeURIComponent(path);
+    return command.length < 900 ? command : "";
+}
+
 function parseAutoloadList(value) {
     const parsed = parseResponse(value);
     if (!parsed.accepted || parsed.code !== "ok")
@@ -156,11 +174,11 @@ function parseOutputRoute(value) {
 
 function parseResponse(value) {
     const text = String(value || "").trim();
-    if (text === "qs-ee-v1:chain,exclusions")
+    if (text.startsWith("qs-ee-v1:") && text.split(":")[1]?.split(",").includes("chain") && text.split(":")[1]?.split(",").includes("exclusions"))
         return {
             accepted: true,
             code: "capability",
-            payload: ""
+            payload: text.slice(9)
         };
     if (text.startsWith("ok:"))
         return {

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import qs.components
 import qs.core
 import qs.components.menus
 import "../../services/audio/EasyEffectsChainModel.js" as ChainModel
@@ -11,9 +12,30 @@ Item {
     property var value
     property bool editingEnabled: true
     property bool invalid: false
+    readonly property bool sliderEnabled: field?.slider !== undefined && (field.type === "double" || field.type === "int")
     signal editRequested(string propertyName, string value)
 
-    implicitHeight: 38
+    implicitHeight: sliderEnabled ? 66 : 38
+
+    function sliderPosition() {
+        if (!sliderEnabled)
+            return 0;
+        const range = field.slider;
+        const numeric = Number(value);
+        if (!Number.isFinite(numeric))
+            return 0;
+        if (range.logarithmic === true)
+            return Math.log(Math.max(range.minimum, Math.min(range.maximum, numeric)) / range.minimum) / Math.log(range.maximum / range.minimum);
+        return numeric;
+    }
+
+    function sliderValue(position) {
+        const range = field.slider;
+        const numeric = range.logarithmic === true ? range.minimum * Math.pow(range.maximum / range.minimum, position) : position;
+        if (field.type === "int")
+            return String(Math.round(numeric));
+        return String(Number(numeric.toFixed(range.logarithmic === true ? 2 : 3)));
+    }
 
     function displayedValue() {
         if (value === undefined || value === null)
@@ -33,7 +55,7 @@ Item {
         anchors.left: parent.left
         anchors.right: valueField.left
         anchors.rightMargin: Design.space8
-        anchors.verticalCenter: parent.verticalCenter
+        y: root.sliderEnabled ? Design.space4 : (root.height - height) / 2
         text: root.field.label
         color: Theme.textSecondary
         font.family: Design.fontText
@@ -45,7 +67,7 @@ Item {
         id: valueField
 
         anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
+        y: root.sliderEnabled ? 0 : (root.height - height) / 2
         width: 148
         height: 32
         radius: Design.radiusControl
@@ -149,6 +171,22 @@ Item {
             font.family: Design.fontText
             font.pixelSize: Design.typeCaption
         }
+    }
+
+    ValueSlider {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        y: 34
+        height: 30
+        visible: root.sliderEnabled
+        enabled: root.editingEnabled && root.value !== undefined
+        from: root.field.slider?.logarithmic === true ? 0 : root.field.slider?.minimum ?? 0
+        to: root.field.slider?.logarithmic === true ? 1 : root.field.slider?.maximum ?? 1
+        stepSize: root.field.slider?.step ?? 0.01
+        value: root.sliderPosition()
+        commitOnRelease: true
+        Accessible.name: root.field.label + " slider"
+        onEditRequested: position => root.editRequested(root.field.name, root.sliderValue(position))
     }
 
     ContextMenu {

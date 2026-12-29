@@ -36,6 +36,8 @@ Singleton {
     readonly property int radiusCapsule: 999
     readonly property int controlHeight: 32
     readonly property int minimumTouchTarget: 36
+    readonly property int colorWheelDiameter: 184
+    readonly property int colorWheelCodeWidth: 300
     readonly property int menuMaxHeight: 288
     readonly property bool reducedMotion: Quickshell.env("QS_REDUCED_MOTION") === "1"
 
@@ -46,6 +48,7 @@ Singleton {
     readonly property int motionPressDuration: motionDuration(80)
     readonly property int motionStateDuration: motionDuration(140)
     readonly property int motionControlDuration: motionDuration(170)
+    readonly property int motionAmbientDuration: motionDuration(280)
     readonly property int motionTravelDuration: motionDuration(190)
     readonly property int errorShakeStepDuration: reducedMotion ? 0 : 48
     readonly property int errorShakeDistance: 8
@@ -104,6 +107,11 @@ Singleton {
     readonly property int launcherCaretBlinkDuration: motionDuration(520)
     readonly property int launcherDetailIconSize: 64
     readonly property int launcherPrimaryActionSize: 44
+    readonly property int windowPreviewWidth: 96
+    readonly property int windowPreviewHeight: 56
+    readonly property int workspacePreviewWidth: 152
+    readonly property int workspacePreviewHeight: 88
+    readonly property int windowFocusCueDuration: reducedMotion ? 500 : 700
     readonly property int controlRailWidth: 64
     readonly property int controlRailButtonSize: 42
     readonly property int controlRailItemGap: 9
@@ -115,8 +123,8 @@ Singleton {
     readonly property real controlRailSelectionStretchFactor: 0.22
     readonly property int controlBodyWidth: 650
     readonly property int controlBodyHeight: 520
-    readonly property int controlAudioBodyWidth: controlBodyWidth
-    readonly property int controlAudioBodyHeight: controlBodyHeight
+    readonly property int controlAudioBodyWidth: 920
+    readonly property int controlAudioBodyHeight: 720
     readonly property int controlCaptureBodyHeight: 600
     readonly property int controlCaptureRegionBodyHeight: 720
     readonly property int controlSettingsBodyWidth: 900

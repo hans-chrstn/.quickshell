@@ -11,6 +11,7 @@ import "AudioDeviceModel.js" as AudioDeviceModel
 import "AudioPrivacyMuteModel.js" as AudioPrivacyMuteModel
 import "AudioRoutePolicyModel.js" as AudioRoutePolicyModel
 import "AudioSceneModel.js" as AudioSceneModel
+import "AudioSceneRules.js" as AudioSceneRules
 import "AudioStatusModel.js" as AudioStatusModel
 
 Singleton {
@@ -20,7 +21,10 @@ Singleton {
     property bool applicationRouteLease: false
     property bool sceneInventoryLease: false
     property bool sceneEffectsLease: false
+    property bool sceneDeviceRulesInitialized: false
+    property var sceneKnownDeviceKeys: []
     property var pendingSceneActivation: null
+    property var pendingSceneCapture: null
     property var lastApplicationRoutePolicyResult: null
     readonly property var controlPolicy: AudioControlPolicy.normalizedPolicy({
         step: ConfigService.audioVolumeStepPercent / 100,
@@ -31,7 +35,7 @@ Singleton {
     })
     readonly property int inventoryConsumerCount: Object.keys(inventoryConsumers).length
     readonly property int rememberedApplicationRouteCount: Object.keys(rememberedApplicationRoutes || ({})).length
-    readonly property bool inventoryRequested: inventoryConsumerCount > 0 || applicationControlCoordinator.busy || applicationRouteLease || rememberedApplicationRouteCount > 0 || sceneInventoryLease
+    readonly property bool inventoryRequested: inventoryConsumerCount > 0 || applicationControlCoordinator.busy || applicationRouteLease || rememberedApplicationRouteCount > 0 || sceneInventoryLease || ConfigService.audioSceneRules.length > 0
     readonly property bool inventoryLoaded: inventoryObserver.loaded
     readonly property bool ready: masterProvider.ready
     readonly property int revision: Number(inventoryObserver.item?.revision) || 0
@@ -56,6 +60,7 @@ Singleton {
     readonly property var deviceAliases: ConfigService.audioDeviceAliases
     readonly property var rememberedApplicationRoutes: ConfigService.audioRoutePolicies
     readonly property var scenes: ConfigService.audioScenes
+    readonly property var sceneRules: ConfigService.audioSceneRules
     readonly property bool sceneActivationBusy: pendingSceneActivation !== null || sceneCoordinator.busy
     readonly property string sceneActivationSceneId: String(pendingSceneActivation?.scene?.id || sceneCoordinator.operation?.sceneId || "")
     readonly property int changeSequence: controlCoordinator.sequence
@@ -81,7 +86,9 @@ Singleton {
 
     signal semanticChange(var change)
     signal deviceTransitionOccurred(var transition)
+    signal deviceSuggestionOccurred(var rule)
     signal sceneResultOccurred(var result)
+    signal sceneCaptureResultOccurred(var result)
 
     function emptyRoleCounts() {
         return {
@@ -211,6 +218,14 @@ Singleton {
         return EasyEffectsService.savePreset(pipeline, preset);
     }
 
+    function runEffectsAction(pipeline, instance, action) {
+        return EasyEffectsService.effectAction(pipeline, instance, action);
+    }
+
+    function runEffectsFile(pipeline, instance, action, path) {
+        return EasyEffectsService.effectFile(pipeline, instance, action, path);
+    }
+
     function effectsStatus() {
         return EasyEffectsService.snapshot();
     }
@@ -245,9 +260,128 @@ Singleton {
                 message: "Audio scenes are unavailable until configuration has loaded."
             };
         const result = AudioSceneModel.capture(name, sceneContext(), scenes, Date.now());
-        if (result.accepted)
-            ConfigService.setAudioScenes(result.scenes);
+        if (result.accepted && !ConfigService.setAudioScenes(result.scenes))
+            return {
+                accepted: false,
+                code: "save-failed",
+                message: "The scene could not be saved to disk."
+            };
         return JsonCopy.value(result);
+    }
+
+    function captureDetailedAudioScene(name) {
+        if (pendingSceneCapture)
+            return {
+                accepted: false,
+                code: "busy",
+                message: "A scene is already being saved."
+            };
+        if (!ConfigService.loaded)
+            return {
+                accepted: false,
+                code: "config-unavailable",
+                message: "Configuration is still loading."
+            };
+        const effectsState = EasyEffectsService.snapshot();
+        if (!effectsState.loaded || effectsState.state !== "ready" || effectsState.busy || effectsState.control?.supported !== true || effectsState.control?.ready !== true)
+            return {
+                accepted: false,
+                code: "effects-unavailable",
+                message: "EasyEffects must be ready to save the full effect chain."
+            };
+        const captured = AudioSceneModel.capture(name, sceneContext(), scenes, Date.now());
+        if (!captured.accepted)
+            return JsonCopy.value(captured);
+        const seed = Date.now().toString(36);
+        const stem = captured.scene.id.slice(0, 52);
+        pendingSceneCapture = {
+            scene: captured.scene,
+            saved: [],
+            saving: false,
+            outputMuted: output.available ? output.muted : null,
+            inputMuted: input.available ? input.muted : null,
+            names: {
+                output: "Inspire " + stem + " " + seed + " output",
+                input: "Inspire " + stem + " " + seed + " input"
+            }
+        };
+        EasyEffectsService.setConsumer("audio.scene-capture", true);
+        sceneCaptureTimeout.restart();
+        startNextScenePresetSave();
+        return {
+            accepted: true,
+            code: "saving",
+            message: "",
+            sceneId: captured.scene.id
+        };
+    }
+
+    function startNextScenePresetSave() {
+        const pending = pendingSceneCapture;
+        if (!pending || pending.saving)
+            return;
+        if (EasyEffectsService.snapshot().control?.busy === true)
+            return;
+        const pipeline = pending.saved.includes("output") ? "input" : "output";
+        const result = EasyEffectsService.savePreset(pipeline, pending.names[pipeline]);
+        if (!result?.accepted) {
+            finishSceneCapture(false, String(result?.code || "preset-failed"), String(result?.message || "The effect chain could not be saved."));
+            return;
+        }
+        pendingSceneCapture = Object.assign({}, pending, {
+            pipeline: pipeline,
+            sequence: Number(result.sequence) || 0,
+            saving: true
+        });
+    }
+
+    function handleScenePresetResult(result) {
+        const pending = pendingSceneCapture;
+        if (!pending || result?.kind !== "preset-save" || result.pipeline !== pending.pipeline || Number(result.sequence) !== pending.sequence)
+            return;
+        if (!result.accepted) {
+            finishSceneCapture(false, String(result.code || "preset-failed"), String(result.message || "The effect chain could not be saved."));
+            return;
+        }
+        const saved = pending.saved.concat([pending.pipeline]);
+        if (saved.length < 2) {
+            pendingSceneCapture = Object.assign({}, pending, {
+                saved: saved,
+                saving: false
+            });
+            sceneCaptureTimeout.restart();
+            Qt.callLater(root.startNextScenePresetSave);
+            return;
+        }
+        const scene = AudioSceneModel.normalizedScene(Object.assign({}, pending.scene, {
+            outputPreset: pending.names.output,
+            inputPreset: pending.names.input,
+            outputCeiling: null,
+            inputCeiling: null,
+            outputVolume: pending.scene.outputCeiling,
+            inputVolume: pending.scene.inputCeiling,
+            outputMuted: pending.outputMuted,
+            inputMuted: pending.inputMuted
+        }));
+        if (!ConfigService.setAudioScenes(scenes.concat([scene]))) {
+            finishSceneCapture(false, "save-failed", "The scene could not be saved to disk.");
+            return;
+        }
+        finishSceneCapture(true, "captured", "", scene);
+    }
+
+    function finishSceneCapture(accepted, code, message, scene) {
+        const id = String(pendingSceneCapture?.scene?.id || scene?.id || "");
+        sceneCaptureTimeout.stop();
+        pendingSceneCapture = null;
+        EasyEffectsService.setConsumer("audio.scene-capture", false);
+        sceneCaptureResultOccurred({
+            accepted: accepted,
+            code: code,
+            message: message,
+            sceneId: id,
+            scene: scene || null
+        });
     }
 
     function removeAudioScene(sceneId) {
@@ -258,9 +392,44 @@ Singleton {
                 message: "Audio scenes are unavailable until configuration has loaded."
             };
         const result = AudioSceneModel.remove(scenes, sceneId);
-        if (result.accepted)
-            ConfigService.setAudioScenes(result.scenes);
+        if (result.accepted && !ConfigService.setAudioScenes(result.scenes))
+            return {
+                accepted: false,
+                code: "save-failed",
+                message: "The scene could not be removed from disk."
+            };
         return JsonCopy.value(result);
+    }
+
+    function setAudioSceneRule(sceneId, deviceKey) {
+        const scene = AudioSceneModel.sceneForId(scenes, sceneId);
+        const key = String(deviceKey || "").trim().toLowerCase();
+        if (!scene || key && key !== scene.outputDeviceKey && key !== scene.inputDeviceKey)
+            return false;
+        const next = sceneRules.filter(rule => rule.sceneId !== scene.id && rule.deviceKey !== key);
+        if (key)
+            next.push({
+                sceneId: scene.id,
+                deviceKey: key
+            });
+        return ConfigService.setAudioSceneRules(next);
+    }
+
+    function reconcileSceneDevices() {
+        if (!inventoryLoaded || inventoryObserver.item?.ready !== true) {
+            sceneDeviceRulesInitialized = false;
+            sceneKnownDeviceKeys = [];
+            return;
+        }
+        const diff = AudioSceneRules.newlyAvailable(sceneKnownDeviceKeys, nodes);
+        const wasInitialized = sceneDeviceRulesInitialized;
+        sceneKnownDeviceKeys = diff.current;
+        sceneDeviceRulesInitialized = true;
+        if (!wasInitialized || sceneActivationBusy)
+            return;
+        const rule = AudioSceneRules.matchingRule(sceneRules, diff.added);
+        if (rule)
+            deviceSuggestionOccurred(rule);
     }
 
     function audioScenePlan(sceneId) {
@@ -678,6 +847,7 @@ Singleton {
         requestDevice: (role, stableKey) => root.setPreferredDevice(role, stableKey)
         requestPreset: (pipeline, preset) => root.loadEffectsPreset(pipeline, preset)
         requestVolume: (role, value) => root.setMasterVolume(role, value)
+        requestMuted: (role, value) => root.setMasterMuted(role, value)
         applications: root.applications
         requestApplicationVolume: (groupKey, value) => root.setApplicationVolume(groupKey, value)
         requestApplicationMuted: (groupKey, value) => root.setApplicationMuted(groupKey, value)
@@ -737,16 +907,30 @@ Singleton {
 
         function onResultOccurred(result) {
             sceneExecutor.handleEffectsResult(result);
+            root.handleScenePresetResult(result);
             Qt.callLater(root.prepareSceneActivation);
         }
     }
 
     onInventoryLoadedChanged: Qt.callLater(prepareSceneActivation)
+    onNodesChanged: Qt.callLater(reconcileSceneDevices)
     onInventoryHealthChanged: Qt.callLater(prepareSceneActivation)
     onEffectsChanged: Qt.callLater(prepareSceneActivation)
 
     property Timer scenePreparationTimeout: Timer {
         interval: 5000
         onTriggered: root.failScenePreparation("preparation-timeout", "The audio scene dependencies did not become ready in time.")
+    }
+
+    property Timer sceneCaptureTimeout: Timer {
+        interval: 5000
+        onTriggered: root.finishSceneCapture(false, "save-timeout", "EasyEffects did not confirm the saved effect chain in time.")
+    }
+
+    property Timer sceneCaptureWait: Timer {
+        interval: 100
+        repeat: true
+        running: root.pendingSceneCapture !== null && root.pendingSceneCapture?.saving === false
+        onTriggered: root.startNextScenePresetSave()
     }
 }

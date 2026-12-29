@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.services.config
 import "ProcessAnalyticsModel.js" as Model
 
 Singleton {
@@ -19,9 +20,10 @@ Singleton {
     property double sampledAtMs: 0
     property var cpuHistory: []
     property var memoryHistory: []
+    property bool overlayConsumer: false
 
     readonly property bool observing: consumers > 0
-    readonly property int sampleIntervalMs: 3000
+    readonly property int sampleIntervalMs: overlayConsumer ? ConfigService.performanceOverlaySampleIntervalMs : 3000
     readonly property var visibleRows: Model.visible(records, sortMode, query)
     readonly property var selectedProcess: records.find(record => record.pid === selectedPid) || null
 
@@ -34,6 +36,16 @@ Singleton {
             memoryHistory = [];
             refresh();
         }
+    }
+
+    function setOverlayConsumer(active) {
+        if (overlayConsumer === active)
+            return;
+        overlayConsumer = active;
+        if (active)
+            acquire();
+        else
+            release();
     }
 
     function release() {

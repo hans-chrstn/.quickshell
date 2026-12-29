@@ -34,6 +34,7 @@ TestCase {
         compare(ChainModel.propertyField("autogain", "reference", catalog).choices[1].label, "Geometric Mean (MSI)");
         compare(ChainModel.propertyFields("level_meter", catalog).map(field => field.name), ["state"]);
         compare(ChainModel.propertyField("equalizer", "left:band4Gain", catalog, 4, "left").type, "double");
+        compare(ChainModel.propertyFields("equalizer", catalog, 4, "left").slice(0, 3).map(field => field.name), ["left:band4Frequency", "left:band4Gain", "left:band4Q"]);
         compare(ChainModel.propertyField("equalizer", "right:band4Gain", catalog, 4, "left"), null);
         catalog.midside_equalizer = [
             {
@@ -49,6 +50,20 @@ TestCase {
         verify(ChainModel.parseProperty("Effect model", "string").valid);
         verify(!ChainModel.parseProperty("bad:value", "string").valid);
         verify(!ChainModel.parseProperty("1.5", "enum").valid);
+    }
+
+    function test_equalizerControlsCoverBothChannelsAndPipelines() {
+        const stereo = ChainModel.equalizerGlobalFields("equalizer");
+        const midside = ChainModel.equalizerGlobalFields("midside_equalizer");
+        compare(stereo.map(field => field.name), ["inputGain", "outputGain", "mode", "decramp", "numBands", "balance", "pitchLeft", "pitchRight"]);
+        compare(midside.map(field => field.name).slice(-2), ["pitchMid", "pitchSide"]);
+        compare(stereo.find(field => field.name === "mode").choices.length, 7);
+        compare(stereo.find(field => field.name === "decramp").choices.length, 6);
+        compare(stereo.find(field => field.name === "numBands").slider.maximum, 32);
+        compare(ChainModel.equalizerBandFields(0, "left").find(field => field.label === "Frequency").slider.logarithmic, true);
+        const catalog = ChainModel.parsePropertyCatalog("| **equalizer** | `inputGain` | Double | `0` |\n| **equalizer** | `mode` | Enum | `0` |\n");
+        compare(ChainModel.propertyField("equalizer", "inputGain", catalog).slider.minimum, -36);
+        compare(ChainModel.propertyField("equalizer", "mode", catalog).choices[6].label, "MP SPM");
     }
 
     function test_effectCatalogMatchesPinnedEasyEffectsSource() {

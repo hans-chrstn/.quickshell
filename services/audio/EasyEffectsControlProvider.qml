@@ -22,6 +22,8 @@ Item {
             output: []
         })
     property bool autoloadSupported: false
+    property bool effectActionsSupported: false
+    property bool effectFilesSupported: false
     property var autoload: ({
             input: [],
             output: []
@@ -65,6 +67,8 @@ Item {
                 output: []
             });
         autoloadSupported = false;
+        effectActionsSupported = false;
+        effectFilesSupported = false;
         autoload = ({
                 input: [],
                 output: []
@@ -255,13 +259,74 @@ Item {
         });
     }
 
+    function effectAction(pipeline, instance, action) {
+        if (!supported || !inventoryReady || !effectActionsSupported || !enabled)
+            return reply(false, "extension-unavailable", "Effect actions require the updated EasyEffects service.");
+        if (busy)
+            return reply(false, "busy", "Another EasyEffects control is still active.");
+        const command = ControlModel.effectActionCommand(pipeline, instance, action);
+        if (!command)
+            return reply(false, "invalid-request", "This effect action is unavailable.");
+        sequence += 1;
+        busy = true;
+        state = "mutating";
+        operation = {
+            kind: "effect-action",
+            stage: "running-effect-action",
+            pipeline: pipeline,
+            instance: instance,
+            action: action
+        };
+        if (!request(command)) {
+            fail("request-unavailable", "The effect action could not start.");
+            return reply(false, "request-unavailable", "The effect action could not start.");
+        }
+        return reply(true, "accepted", "", {
+            kind: "effect-action",
+            pipeline: pipeline,
+            instance: instance,
+            action: action
+        });
+    }
+
+    function effectFile(pipeline, instance, action, path) {
+        if (!supported || !inventoryReady || !effectFilesSupported || !enabled)
+            return reply(false, "extension-unavailable", "Effect file actions require the updated EasyEffects service.");
+        if (busy)
+            return reply(false, "busy", "Another EasyEffects control is still active.");
+        const command = ControlModel.effectFileCommand(pipeline, instance, action, path);
+        if (!command)
+            return reply(false, "invalid-request", "Choose a supported local file for this effect.");
+        sequence += 1;
+        busy = true;
+        state = "mutating";
+        operation = {
+            kind: "effect-file",
+            stage: "running-effect-file",
+            pipeline: pipeline,
+            instance: instance,
+            action: action
+        };
+        if (!request(command)) {
+            fail("request-unavailable", "The effect file action could not start.");
+            return reply(false, "request-unavailable", "The effect file action could not start.");
+        }
+        return reply(true, "accepted", "", {
+            kind: "effect-file",
+            pipeline: pipeline,
+            instance: instance,
+            action: action
+        });
+    }
+
     function finish(accepted, code, message) {
         const previous = operation;
         const result = reply(accepted, code, message, {
             kind: previous?.kind || "",
             pipeline: previous?.pipeline || "",
             value: previous?.value || "",
-            instance: previous?.expected || "",
+            instance: previous?.expected || previous?.instance || "",
+            action: previous?.action || "",
             preset: previous?.preset || "",
             device: previous?.device || ""
         });
@@ -295,11 +360,14 @@ Item {
         const current = operation;
         if (current.kind === "refresh") {
             if (current.stage === "capability") {
-                if (ControlModel.parseResponse(responseText).code !== "capability") {
+                const capability = ControlModel.parseResponse(responseText);
+                if (capability.code !== "capability") {
                     fail("extension-unavailable", "The EasyEffects control extension is unavailable.");
                     return;
                 }
                 supported = true;
+                effectActionsSupported = capability.payload.split(",").includes("effect-actions");
+                effectFilesSupported = capability.payload.split(",").includes("effect-files");
                 nextRefresh("catalog", "qs_effect_catalog");
                 return;
             }
@@ -368,6 +436,12 @@ Item {
                 });
                 nextRefresh("output-route", "qs_output_route");
             }
+            return;
+        }
+        if (current.stage === "running-effect-action" || current.stage === "running-effect-file") {
+            const result = ControlModel.parseResponse(responseText);
+            const confirmed = result.accepted && result.code === "ok" && result.payload === current.action;
+            finish(confirmed, confirmed ? "confirmed" : result.code, confirmed ? "" : result.accepted ? "EasyEffects did not confirm the action." : "EasyEffects could not complete the effect action.");
             return;
         }
         if (current.stage === "mutating-route") {

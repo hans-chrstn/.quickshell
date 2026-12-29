@@ -52,6 +52,12 @@ Singleton {
             title: "Personalization",
             subpages: [
                 {
+                    id: "displays",
+                    title: "Displays",
+                    desc: "Arrange and scale screens",
+                    keywords: "monitor resolution refresh position rotation display screen"
+                },
+                {
                     id: "wallpaper",
                     title: "Wallpaper",
                     desc: "Desktop and lock screen",
@@ -130,6 +136,48 @@ Singleton {
                     title: "Behavior",
                     desc: "Hide delay and quiet mode",
                     keywords: "auto hide zen mode notifications privacy"
+                },
+                {
+                    id: "launcher_search",
+                    title: "Search & Commands",
+                    desc: "Launcher shortcuts",
+                    keywords: "command prefix browser web search symbol launcher"
+                },
+                {
+                    id: "focus_cue",
+                    title: "Window Focus Cue",
+                    desc: "Highlight focused windows",
+                    keywords: "window focus animation highlight effect reveal trace pulse outline off"
+                },
+                {
+                    id: "workspace_contexts",
+                    title: "Workspace Contexts",
+                    desc: "Saved window workspaces",
+                    keywords: "workspace context windows arrangement audio scene quiet wallpaper"
+                },
+                {
+                    id: "window_rules",
+                    title: "Window Rules",
+                    desc: "Where new windows open",
+                    keywords: "window rule workspace monitor float size focus app"
+                },
+                {
+                    id: "audio_automations",
+                    title: "Audio Automations",
+                    desc: "Scenes triggered by apps and devices",
+                    keywords: "audio scene rule automation if all any window title device connect"
+                },
+                {
+                    id: "shortcuts",
+                    title: "Shortcuts",
+                    desc: "Keys and actions",
+                    keywords: "keyboard keybind keys collision conflict shortcut compositor bindings"
+                },
+                {
+                    id: "privacy",
+                    title: "Privacy",
+                    desc: "Capture activity",
+                    keywords: "microphone camera screen recording sharing privacy"
                 }
             ]
         },
@@ -299,6 +347,9 @@ Singleton {
         const requested = String(pageId || "").trim();
         if (requested.length === 0 || requested === currentPage)
             return false;
+        const categoryIndex = categories.findIndex(category => (category.subpages || []).some(page => page.id === requested) || (category.searchPages || []).some(page => page.id === requested));
+        if (categoryIndex >= 0 && categoryIndex !== selectedCategory)
+            selectedCategory = categoryIndex;
         pageStack = pageStack.concat([requested]);
         return true;
     }

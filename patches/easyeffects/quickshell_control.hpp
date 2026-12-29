@@ -1,17 +1,27 @@
 #pragma once
 
+#include "convolver.hpp"
+#include "easyeffects_db_convolver.h"
+#include "easyeffects_db_rnnoise.h"
 #include "easyeffects_db_streaminputs.h"
 #include "easyeffects_db_streamoutputs.h"
+#include "equalizer.hpp"
+#include "midside_equalizer.hpp"
 #include "pipeline_type.hpp"
 #include "presets_manager.hpp"
 #include "pw_manager.hpp"
+#include "rnnoise.hpp"
+#include "stream_input_effects.hpp"
+#include "stream_output_effects.hpp"
 #include "tags_plugin_name.hpp"
 #include <QChar>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMetaObject>
 #include <QStandardPaths>
 #include <QString>
 #include <QStringList>
@@ -129,6 +139,48 @@ inline auto encoded_profiles(PipelineType target) -> QString {
                                        QJsonDocument(autoload_profiles(target)).toJson(QJsonDocument::Compact))));
 }
 
+inline auto plugin(PipelineType target, const QString &name) -> PluginBase * {
+    if (!plugins(target).contains(name)) {
+        return nullptr;
+    }
+    auto *owner = target == PipelineType::input ? static_cast<EffectsBase *>(StreamInputEffects::singletonInstance)
+                                                : static_cast<EffectsBase *>(StreamOutputEffects::singletonInstance);
+    if (owner == nullptr) {
+        return nullptr;
+    }
+    auto &items = owner->get_plugins_map();
+    const auto found = items.find(name);
+    return found == items.end() ? nullptr : found->second.get();
+}
+
+inline auto valid_effect_file(const QString &path, const QString &operation) -> bool {
+    if (path.isEmpty() || path.size() > 512 || !QDir::isAbsolutePath(path)) {
+        return false;
+    }
+    for (const auto ch : path) {
+        if (!ch.isPrint() || ch == QChar::ReplacementCharacter) {
+            return false;
+        }
+    }
+    const QFileInfo file(path);
+    if (operation == QStringLiteral("import-impulse")) {
+        return (path.endsWith(QStringLiteral(".irs"), Qt::CaseInsensitive) ||
+                path.endsWith(QStringLiteral(".wav"), Qt::CaseInsensitive) ||
+                path.endsWith(QStringLiteral(".sofa"), Qt::CaseInsensitive)) &&
+               file.isFile() && file.isReadable() && file.size() <= 104857600;
+    }
+    if (operation == QStringLiteral("import-model")) {
+        return path.endsWith(QStringLiteral(".rnnn"), Qt::CaseInsensitive) && file.isFile() && file.isReadable() &&
+               file.size() <= 33554432;
+    }
+    if (!path.endsWith(QStringLiteral(".txt"), Qt::CaseInsensitive)) {
+        return false;
+    }
+    return operation == QStringLiteral("export-apo")
+               ? QFileInfo(file.absolutePath()).isDir() && QFileInfo(file.absolutePath()).isWritable()
+               : file.isFile() && file.isReadable() && file.size() <= 1048576;
+}
+
 inline auto response(const QString &command) -> QString {
     const auto parts = command.split(u':');
     const auto action = parts.value(0);
@@ -169,7 +221,7 @@ inline auto response(const QString &command) -> QString {
         return QStringLiteral("error:write-unconfirmed");
     }
     if (action == QStringLiteral("qs_capabilities") && parts.size() == 1) {
-        return QStringLiteral("qs-ee-v1:chain,exclusions");
+        return QStringLiteral("qs-ee-v1:chain,exclusions,effect-actions,effect-files");
     }
     if (action == QStringLiteral("qs_effect_catalog") && parts.size() == 1) {
         return QStringLiteral("ok:") + tags::plugin_name::Model::self().getBaseNames().join(u',');
@@ -180,6 +232,112 @@ inline auto response(const QString &command) -> QString {
     const auto target = pipeline(parts.at(1));
     if (!target.has_value()) {
         return QStringLiteral("error:invalid-pipeline");
+    }
+    if (action == QStringLiteral("qs_effect_action") && parts.size() == 4) {
+        const auto name = parts.at(2);
+        auto *effect = plugin(*target, name);
+        if (effect == nullptr) {
+            return QStringLiteral("error:effect-missing");
+        }
+        const auto operation = parts.at(3);
+        if (operation == QStringLiteral("reset")) {
+            effect->reset();
+        } else if ((operation == QStringLiteral("flat") || operation == QStringLiteral("frequencies") ||
+                    operation == QStringLiteral("sort")) &&
+                   (dynamic_cast<Equalizer *>(effect) != nullptr ||
+                    dynamic_cast<MidSideEqualizer *>(effect) != nullptr)) {
+            const auto method = operation == QStringLiteral("flat")          ? "flatResponse"
+                                : operation == QStringLiteral("frequencies") ? "calculateFrequencies"
+                                                                             : "sortBands";
+            if (!QMetaObject::invokeMethod(effect, method, Qt::DirectConnection)) {
+                return QStringLiteral("error:action-unavailable");
+            }
+        } else if (operation == QStringLiteral("reset-history") &&
+                   (name.startsWith(QStringLiteral("autogain#")) || name.startsWith(QStringLiteral("level_meter#")) ||
+                    name.startsWith(QStringLiteral("pitch#")) || name.startsWith(QStringLiteral("deepfilternet#")))) {
+            if (!QMetaObject::invokeMethod(effect, "resetHistory", Qt::DirectConnection)) {
+                return QStringLiteral("error:action-unavailable");
+            }
+        } else {
+            return QStringLiteral("error:action-unavailable");
+        }
+        return QStringLiteral("ok:") + operation;
+    }
+    if (action == QStringLiteral("qs_effect_file") && parts.size() == 5) {
+        const auto name = parts.at(2);
+        auto *effect = plugin(*target, name);
+        if (effect == nullptr) {
+            return QStringLiteral("error:effect-unavailable");
+        }
+        const auto operation = parts.at(3);
+        const auto path = QUrl::fromPercentEncoding(parts.at(4).toUtf8());
+        if (operation == QStringLiteral("import-impulse") && dynamic_cast<Convolver *>(effect) != nullptr) {
+            if (!valid_effect_file(path, operation)) {
+                return QStringLiteral("error:invalid-file");
+            }
+            const auto directory =
+                QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/irs");
+            const auto before =
+                QDir(directory).entryList({QStringLiteral("*.irs"), QStringLiteral("*.sofa")}, QDir::Files);
+            if (presets::Manager::self().importImpulses({QUrl::fromLocalFile(path).toString()}) != 0) {
+                return QStringLiteral("error:file-failed");
+            }
+            const auto after =
+                QDir(directory).entryList({QStringLiteral("*.irs"), QStringLiteral("*.sofa")}, QDir::Files);
+            QString imported;
+            for (const auto &file : after) {
+                if (!before.contains(file)) {
+                    imported = QFileInfo(file).completeBaseName();
+                    break;
+                }
+            }
+            auto *settings = db::Manager::self().get_plugin_db<DbConvolver>(*target, name);
+            if (settings == nullptr || imported.isEmpty()) {
+                return QStringLiteral("error:readback-failed");
+            }
+            settings->setKernelName(imported);
+            return settings->kernelName() == imported ? QStringLiteral("ok:") + operation
+                                                      : QStringLiteral("error:readback-failed");
+        }
+        if (operation == QStringLiteral("import-model") && dynamic_cast<RNNoise *>(effect) != nullptr) {
+            if (!valid_effect_file(path, operation)) {
+                return QStringLiteral("error:invalid-file");
+            }
+            if (presets::Manager::self().importRNNoiseModel({QUrl::fromLocalFile(path).toString()}) != 0) {
+                return QStringLiteral("error:file-failed");
+            }
+            auto *settings = db::Manager::self().get_plugin_db<DbRNNoise>(*target, name);
+            const auto imported = QFileInfo(path).completeBaseName();
+            if (settings == nullptr || imported.isEmpty()) {
+                return QStringLiteral("error:readback-failed");
+            }
+            settings->setModelName(imported);
+            settings->setUseStandardModel(false);
+            return settings->modelName() == imported && !settings->useStandardModel()
+                       ? QStringLiteral("ok:") + operation
+                       : QStringLiteral("error:readback-failed");
+        }
+        auto *stereo = dynamic_cast<Equalizer *>(effect);
+        auto *midside = dynamic_cast<MidSideEqualizer *>(effect);
+        if (stereo == nullptr && midside == nullptr) {
+            return QStringLiteral("error:effect-unavailable");
+        }
+        const auto reading = operation == QStringLiteral("import-apo") || operation == QStringLiteral("import-graphic");
+        if ((!reading && operation != QStringLiteral("export-apo")) || !valid_effect_file(path, operation)) {
+            return QStringLiteral("error:invalid-file");
+        }
+        const auto url = QUrl::fromLocalFile(path).toString();
+        bool accepted = false;
+        if (stereo != nullptr) {
+            accepted = operation == QStringLiteral("import-apo")       ? stereo->importApoPreset({url})
+                       : operation == QStringLiteral("import-graphic") ? stereo->importApoGraphicEqPreset({url})
+                                                                       : stereo->exportApoPreset(url);
+        } else {
+            accepted = operation == QStringLiteral("import-apo")       ? midside->importApoPreset({url})
+                       : operation == QStringLiteral("import-graphic") ? midside->importApoGraphicEqPreset({url})
+                                                                       : midside->exportApoPreset(url);
+        }
+        return accepted ? QStringLiteral("ok:") + operation : QStringLiteral("error:file-failed");
     }
     if (action == QStringLiteral("qs_effect_list") && parts.size() == 2) {
         return QStringLiteral("ok:") + plugins(*target).join(u',');

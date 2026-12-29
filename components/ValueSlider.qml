@@ -7,25 +7,34 @@ Slider {
 
     property color accentColor: Theme.selection
     property bool wheelStepEnabled: false
+    property bool commitOnRelease: false
     signal editRequested(real value)
     signal wheelStepRequested(int steps)
 
     implicitHeight: 30
     hoverEnabled: true
-    onMoved: root.editRequested(root.value)
+    onMoved: {
+        if (!commitOnRelease || !pressed)
+            root.editRequested(root.value);
+    }
+    onPressedChanged: {
+        if (commitOnRelease && !pressed)
+            root.editRequested(root.value);
+    }
 
     background: Rectangle {
-        x: root.leftPadding
-        y: root.topPadding + root.availableHeight / 2 - height / 2
-        width: root.availableWidth
-        height: 8
-        radius: height / 2
+        x: root.orientation === Qt.Vertical ? root.leftPadding + root.availableWidth / 2 - width / 2 : root.leftPadding
+        y: root.orientation === Qt.Vertical ? root.topPadding : root.topPadding + root.availableHeight / 2 - height / 2
+        width: root.orientation === Qt.Vertical ? 8 : root.availableWidth
+        height: root.orientation === Qt.Vertical ? root.availableHeight : 8
+        radius: root.orientation === Qt.Vertical ? width / 2 : height / 2
         color: Theme.valueTrack
 
         Rectangle {
-            width: root.visualPosition * parent.width
-            height: parent.height
-            radius: parent.radius
+            y: root.orientation === Qt.Vertical ? parent.height - height : 0
+            width: root.orientation === Qt.Vertical ? parent.width : root.visualPosition * parent.width
+            height: root.orientation === Qt.Vertical ? (1 - root.visualPosition) * parent.height : parent.height
+            radius: root.orientation === Qt.Vertical ? width / 2 : parent.radius
             color: root.accentColor
 
             Behavior on color {
@@ -38,8 +47,8 @@ Slider {
     }
 
     handle: Rectangle {
-        x: root.leftPadding + root.visualPosition * (root.availableWidth - width)
-        y: root.topPadding + root.availableHeight / 2 - height / 2
+        x: root.orientation === Qt.Vertical ? root.leftPadding + root.availableWidth / 2 - width / 2 : root.leftPadding + root.visualPosition * (root.availableWidth - width)
+        y: root.orientation === Qt.Vertical ? root.topPadding + root.visualPosition * (root.availableHeight - height) : root.topPadding + root.availableHeight / 2 - height / 2
         implicitWidth: root.pressed ? 22 : 20
         implicitHeight: implicitWidth
         radius: width / 2

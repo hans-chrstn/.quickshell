@@ -8,6 +8,11 @@ import "../../core/JsonCopy.js" as JsonCopy
 import "../audio/AudioAliasModel.js" as AudioAliasModel
 import "../audio/AudioRoutePolicyModel.js" as AudioRoutePolicyModel
 import "../audio/AudioSceneModel.js" as AudioSceneModel
+import "../audio/AudioSceneRules.js" as AudioSceneRules
+import "../audio/AudioAutomationModel.js" as AudioAutomationModel
+import "../windows/WindowFocusEffectModel.js" as FocusEffectModel
+import "../windows/WindowRulesModel.js" as WindowRulesModel
+import "../contexts/WorkspaceContextModel.js" as WorkspaceContextModel
 
 Singleton {
     id: root
@@ -64,6 +69,36 @@ Singleton {
     property alias audioDeviceAliases: data.audioDeviceAliases
     property alias audioRoutePolicies: data.audioRoutePolicies
     property alias audioScenes: data.audioScenes
+    property alias audioSceneRules: data.audioSceneRules
+    property alias audioAutomationRules: data.audioAutomationRules
+    property alias launcherCommandPrefix: data.launcherCommandPrefix
+    property alias launcherWebPrefix: data.launcherWebPrefix
+    property alias launcherWebSearchUrl: data.launcherWebSearchUrl
+    property alias windowFocusCuePresetId: data.windowFocusCuePresetId
+    property alias windowFocusCueCustomPresets: data.windowFocusCueCustomPresets
+    property alias windowFocusCueColor: data.windowFocusCueColor
+    property alias windowFocusCueScope: data.windowFocusCueScope
+    property alias windowFocusCueSpotlightStrength: data.windowFocusCueSpotlightStrength
+    property alias workspaceContexts: data.workspaceContexts
+    property alias windowRules: data.windowRules
+    property alias privacyIndicatorEnabled: data.privacyIndicatorEnabled
+    property alias performanceOverlayEnabled: data.performanceOverlayEnabled
+    property alias performanceOverlayScreen: data.performanceOverlayScreen
+    property alias performanceOverlayMode: data.performanceOverlayMode
+    property alias performanceOverlayTargetApp: data.performanceOverlayTargetApp
+    property alias performanceOverlayPositionX: data.performanceOverlayPositionX
+    property alias performanceOverlayPositionY: data.performanceOverlayPositionY
+    property alias performanceOverlayPositionLocked: data.performanceOverlayPositionLocked
+    property alias performanceOverlayWidth: data.performanceOverlayWidth
+    property alias performanceOverlayGraphHeight: data.performanceOverlayGraphHeight
+    property alias performanceOverlayShowCpu: data.performanceOverlayShowCpu
+    property alias performanceOverlayShowMemory: data.performanceOverlayShowMemory
+    property alias performanceOverlayShowSystemReference: data.performanceOverlayShowSystemReference
+    property alias performanceOverlayShowShellFps: data.performanceOverlayShowShellFps
+    property alias performanceOverlayShowFrameTime: data.performanceOverlayShowFrameTime
+    property alias performanceOverlaySampleIntervalMs: data.performanceOverlaySampleIntervalMs
+    property alias performanceOverlayFadeWhenIdle: data.performanceOverlayFadeWhenIdle
+    property alias performanceOverlayIdleDelayMs: data.performanceOverlayIdleDelayMs
     property alias navidromeEnabled: data.navidromeEnabled
     property alias navidromeRememberPassword: data.navidromeRememberPassword
     property alias navidromeUrl: data.navidromeUrl
@@ -74,7 +109,18 @@ Singleton {
 
     property bool loaded: false
     property string error: ""
-    readonly property int currentSchemaVersion: 8
+    property bool awaitingLegacyConfig: false
+    property bool legacyConfigResolved: false
+    property bool legacyConfigValid: false
+    property string legacyConfigText: ""
+    property bool migratingLegacyConfig: false
+    property bool durableWriteSucceeded: false
+    readonly property string stateDirectory: {
+        const configured = Quickshell.env("XDG_STATE_HOME") || "";
+        return configured.startsWith("/") ? configured : (Quickshell.env("HOME") || "") + "/.local/state";
+    }
+    readonly property string stableSettingsPath: stateDirectory + "/inspire/settings.json"
+    readonly property int currentSchemaVersion: 13
 
     readonly property var settingSchema: ({
             revealDuration: {
@@ -299,6 +345,87 @@ Singleton {
             navidromeUsername: {
                 type: "string",
                 maximumLength: 128
+            },
+            launcherCommandPrefix: {
+                type: "string",
+                maximumLength: 8
+            },
+            launcherWebPrefix: {
+                type: "string",
+                maximumLength: 8
+            },
+            launcherWebSearchUrl: {
+                type: "string",
+                maximumLength: 512
+            },
+            privacyIndicatorEnabled: {
+                type: "bool"
+            },
+            performanceOverlayEnabled: {
+                type: "bool"
+            },
+            performanceOverlayScreen: {
+                type: "string",
+                maximumLength: 64
+            },
+            performanceOverlayMode: {
+                type: "string",
+                maximumLength: 16
+            },
+            performanceOverlayTargetApp: {
+                type: "string",
+                maximumLength: 120
+            },
+            performanceOverlayPositionX: {
+                type: "real",
+                minimum: 0,
+                maximum: 1
+            },
+            performanceOverlayPositionY: {
+                type: "real",
+                minimum: 0,
+                maximum: 1
+            },
+            performanceOverlayPositionLocked: {
+                type: "bool"
+            },
+            performanceOverlayWidth: {
+                type: "int",
+                minimum: 240,
+                maximum: 520
+            },
+            performanceOverlayGraphHeight: {
+                type: "int",
+                minimum: 40,
+                maximum: 120
+            },
+            performanceOverlayShowCpu: {
+                type: "bool"
+            },
+            performanceOverlayShowMemory: {
+                type: "bool"
+            },
+            performanceOverlayShowSystemReference: {
+                type: "bool"
+            },
+            performanceOverlayShowShellFps: {
+                type: "bool"
+            },
+            performanceOverlayShowFrameTime: {
+                type: "bool"
+            },
+            performanceOverlaySampleIntervalMs: {
+                type: "int",
+                minimum: 1000,
+                maximum: 10000
+            },
+            performanceOverlayFadeWhenIdle: {
+                type: "bool"
+            },
+            performanceOverlayIdleDelayMs: {
+                type: "int",
+                minimum: 2000,
+                maximum: 15000
             }
         })
 
@@ -331,6 +458,14 @@ Singleton {
             return false;
         const normalized = normalizedSetting(key, value);
         if (normalized === undefined)
+            return false;
+        if (key === "launcherCommandPrefix" || key === "launcherWebPrefix") {
+            if (!normalized.trim() || /\s/.test(normalized))
+                return false;
+            if (normalized === (key === "launcherCommandPrefix" ? launcherWebPrefix : launcherCommandPrefix))
+                return false;
+        }
+        if (key === "launcherWebSearchUrl" && !/^https:\/\/[^\s]+\{query\}[^\s]*$/i.test(normalized))
             return false;
         if (data[key] === normalized)
             return true;
@@ -415,9 +550,139 @@ Singleton {
         const normalized = AudioSceneModel.normalizedScenes(values);
         if (JSON.stringify(normalized) === JSON.stringify(audioScenes))
             return true;
+        const previousScenes = audioScenes;
+        const previousRules = audioSceneRules;
+        const previousAutomations = audioAutomationRules;
         audioScenes = normalized;
+        audioSceneRules = AudioSceneRules.normalized(audioSceneRules, normalized);
+        audioAutomationRules = AudioAutomationModel.normalizedRules(audioAutomationRules, normalized);
+        if (persistSceneState())
+            return true;
+        audioScenes = previousScenes;
+        audioSceneRules = previousRules;
+        audioAutomationRules = previousAutomations;
+        return false;
+    }
+
+    function setAudioSceneRules(values) {
+        const normalized = AudioSceneRules.normalized(values, audioScenes);
+        if (JSON.stringify(normalized) === JSON.stringify(audioSceneRules))
+            return true;
+        const previousRules = audioSceneRules;
+        audioSceneRules = normalized;
+        if (persistSceneState())
+            return true;
+        audioSceneRules = previousRules;
+        return false;
+    }
+
+    function setAudioAutomationRules(values) {
+        const normalized = AudioAutomationModel.normalizedRules(values, audioScenes);
+        if (JSON.stringify(normalized) === JSON.stringify(audioAutomationRules))
+            return true;
+        const previousRules = audioAutomationRules;
+        audioAutomationRules = normalized;
+        if (persistSceneState())
+            return true;
+        audioAutomationRules = previousRules;
+        return false;
+    }
+
+    function setWindowFocusCuePreset(id) {
+        const requested = String(id || "");
+        if (!FocusEffectModel.validId(requested, windowFocusCueCustomPresets))
+            return false;
+        if (windowFocusCuePresetId === requested)
+            return true;
+        windowFocusCuePresetId = requested;
         markDirty();
         return true;
+    }
+
+    function setWindowFocusCueCustomPresets(values) {
+        const normalized = FocusEffectModel.normalizedCustoms(values);
+        if (JSON.stringify(normalized) === JSON.stringify(windowFocusCueCustomPresets))
+            return true;
+        windowFocusCueCustomPresets = normalized;
+        if (!FocusEffectModel.validId(windowFocusCuePresetId, normalized))
+            windowFocusCuePresetId = "reveal";
+        markDirty();
+        return true;
+    }
+
+    function setWindowFocusCueColor(value) {
+        const normalized = FocusEffectModel.normalizedColor(value);
+        if (value && !normalized)
+            return false;
+        if (windowFocusCueColor === normalized)
+            return true;
+        windowFocusCueColor = normalized;
+        markDirty();
+        return true;
+    }
+
+    function setWindowFocusCueScope(value) {
+        if (value !== "window" && value !== "spotlight")
+            return false;
+        if (windowFocusCueScope === value)
+            return true;
+        windowFocusCueScope = value;
+        markDirty();
+        return true;
+    }
+
+    function setWindowFocusCueSpotlightStrength(value) {
+        const number = Number(value);
+        if (!Number.isFinite(number) || number < 0.1 || number > 0.65)
+            return false;
+        const rounded = Math.round(number * 100) / 100;
+        if (windowFocusCueSpotlightStrength === rounded)
+            return true;
+        windowFocusCueSpotlightStrength = rounded;
+        markDirty();
+        return true;
+    }
+
+    function setWorkspaceContexts(values) {
+        const normalized = WorkspaceContextModel.normalizedContexts(values);
+        if (JSON.stringify(normalized) === JSON.stringify(workspaceContexts))
+            return true;
+        workspaceContexts = normalized;
+        markDirty();
+        return true;
+    }
+
+    function setWindowRules(values) {
+        const normalized = WindowRulesModel.normalizedRules(values);
+        if (JSON.stringify(normalized) === JSON.stringify(windowRules))
+            return true;
+        windowRules = normalized;
+        markDirty();
+        return true;
+    }
+
+    function persistSceneState() {
+        if (!loaded)
+            return false;
+        saveTimer.stop();
+        durableWriteSucceeded = false;
+        configFile.blockWrites = true;
+        configFile.writeAdapter();
+        configFile.blockWrites = false;
+        return durableWriteSucceeded;
+    }
+
+    function finishMissingConfig() {
+        if (!awaitingLegacyConfig || !legacyConfigResolved)
+            return;
+        awaitingLegacyConfig = false;
+        if (!legacyConfigValid) {
+            loaded = true;
+            error = "";
+            return;
+        }
+        migratingLegacyConfig = true;
+        Qt.callLater(() => configFile.setText(root.legacyConfigText));
     }
 
     function snapshot() {
@@ -436,6 +701,15 @@ Singleton {
             audioDeviceAliases: JsonCopy.value(audioDeviceAliases),
             audioRoutePolicies: JsonCopy.value(audioRoutePolicies),
             audioScenes: JsonCopy.value(audioScenes),
+            audioSceneRules: JsonCopy.value(audioSceneRules),
+            audioAutomationRules: JsonCopy.value(audioAutomationRules),
+            windowFocusCuePresetId: windowFocusCuePresetId,
+            windowFocusCueCustomPresets: JsonCopy.value(windowFocusCueCustomPresets),
+            windowFocusCueColor: windowFocusCueColor,
+            windowFocusCueScope: windowFocusCueScope,
+            windowFocusCueSpotlightStrength: windowFocusCueSpotlightStrength,
+            workspaceContexts: JsonCopy.value(workspaceContexts),
+            windowRules: JsonCopy.value(windowRules),
             error: error
         };
     }
@@ -443,6 +717,14 @@ Singleton {
     function markDirty() {
         if (loaded)
             saveTimer.restart();
+    }
+
+    function persistedValue(value) {
+        try {
+            return JSON.parse(JSON.stringify(value));
+        } catch (exception) {
+            return null;
+        }
     }
 
     function validateLoadedData() {
@@ -486,6 +768,22 @@ Singleton {
             data.schemaVersion = 8;
             changed = true;
         }
+        if (loadedVersion < 9) {
+            data.schemaVersion = 9;
+            changed = true;
+        }
+        if (loadedVersion < 10) {
+            data.schemaVersion = 10;
+            changed = true;
+        }
+        if (loadedVersion < 11) {
+            data.schemaVersion = 11;
+            changed = true;
+        }
+        if (loadedVersion < 12) {
+            data.schemaVersion = 12;
+            changed = true;
+        }
         for (const key in settingSchema) {
             const normalized = normalizedSetting(key, data[key]);
             if (data[key] !== normalized) {
@@ -493,38 +791,70 @@ Singleton {
                 changed = true;
             }
         }
-        const directories = normalizedDirectories(wallpaperDirectories);
-        if (JSON.stringify(directories) !== JSON.stringify(wallpaperDirectories)) {
-            wallpaperDirectories = directories;
+        const directories = normalizedDirectories(persistedValue(wallpaperDirectories));
+        if (JSON.stringify(directories) !== JSON.stringify(wallpaperDirectories))
+            changed = true;
+        wallpaperDirectories = directories;
+        const horizontalWeights = normalizedSplitWeights(persistedValue(editorHorizontalSplitWeights), 3, [0.7 / 7.5, 6 / 7.5, 0.8 / 7.5]);
+        const verticalWeights = normalizedSplitWeights(persistedValue(editorVerticalSplitWeights), 2, [0.8, 0.2]);
+        if (JSON.stringify(horizontalWeights) !== JSON.stringify(editorHorizontalSplitWeights))
+            changed = true;
+        editorHorizontalSplitWeights = horizontalWeights;
+        if (JSON.stringify(verticalWeights) !== JSON.stringify(editorVerticalSplitWeights))
+            changed = true;
+        editorVerticalSplitWeights = verticalWeights;
+        const aliases = AudioAliasModel.normalizedAliases(persistedValue(audioDeviceAliases));
+        if (JSON.stringify(aliases) !== JSON.stringify(audioDeviceAliases))
+            changed = true;
+        audioDeviceAliases = aliases;
+        const routePolicies = AudioRoutePolicyModel.normalizedPolicies(persistedValue(audioRoutePolicies));
+        if (JSON.stringify(routePolicies) !== JSON.stringify(audioRoutePolicies))
+            changed = true;
+        audioRoutePolicies = routePolicies;
+        const scenes = AudioSceneModel.normalizedScenes(persistedValue(audioScenes));
+        if (JSON.stringify(scenes) !== JSON.stringify(audioScenes))
+            changed = true;
+        audioScenes = scenes;
+        const sceneRules = AudioSceneRules.normalized(persistedValue(audioSceneRules), scenes);
+        if (JSON.stringify(sceneRules) !== JSON.stringify(audioSceneRules))
+            changed = true;
+        audioSceneRules = sceneRules;
+        const automationRules = AudioAutomationModel.normalizedRules(persistedValue(audioAutomationRules), scenes);
+        if (JSON.stringify(automationRules) !== JSON.stringify(audioAutomationRules))
+            changed = true;
+        audioAutomationRules = automationRules;
+        const customFocusCues = FocusEffectModel.normalizedCustoms(persistedValue(windowFocusCueCustomPresets));
+        if (JSON.stringify(customFocusCues) !== JSON.stringify(windowFocusCueCustomPresets))
+            changed = true;
+        windowFocusCueCustomPresets = customFocusCues;
+        if (!FocusEffectModel.validId(windowFocusCuePresetId, customFocusCues)) {
+            windowFocusCuePresetId = "reveal";
             changed = true;
         }
-        const horizontalWeights = normalizedSplitWeights(editorHorizontalSplitWeights, 3, [0.7 / 7.5, 6 / 7.5, 0.8 / 7.5]);
-        const verticalWeights = normalizedSplitWeights(editorVerticalSplitWeights, 2, [0.8, 0.2]);
-        if (JSON.stringify(horizontalWeights) !== JSON.stringify(editorHorizontalSplitWeights)) {
-            editorHorizontalSplitWeights = horizontalWeights;
+        const focusColor = FocusEffectModel.normalizedColor(windowFocusCueColor);
+        if (focusColor !== windowFocusCueColor) {
+            windowFocusCueColor = focusColor;
             changed = true;
         }
-        if (JSON.stringify(verticalWeights) !== JSON.stringify(editorVerticalSplitWeights)) {
-            editorVerticalSplitWeights = verticalWeights;
+        if (windowFocusCueScope !== "window" && windowFocusCueScope !== "spotlight") {
+            windowFocusCueScope = "window";
             changed = true;
         }
-        const aliases = AudioAliasModel.normalizedAliases(audioDeviceAliases);
-        if (JSON.stringify(aliases) !== JSON.stringify(audioDeviceAliases)) {
-            audioDeviceAliases = aliases;
+        if (!Number.isFinite(windowFocusCueSpotlightStrength) || windowFocusCueSpotlightStrength < 0.1 || windowFocusCueSpotlightStrength > 0.65) {
+            windowFocusCueSpotlightStrength = 0.42;
             changed = true;
         }
-        const routePolicies = AudioRoutePolicyModel.normalizedPolicies(audioRoutePolicies);
-        if (JSON.stringify(routePolicies) !== JSON.stringify(audioRoutePolicies)) {
-            audioRoutePolicies = routePolicies;
+        const normalizedContexts = WorkspaceContextModel.normalizedContexts(persistedValue(workspaceContexts));
+        if (JSON.stringify(normalizedContexts) !== JSON.stringify(workspaceContexts)) {
+            workspaceContexts = normalizedContexts;
             changed = true;
         }
-        const scenes = AudioSceneModel.normalizedScenes(audioScenes);
-        if (JSON.stringify(scenes) !== JSON.stringify(audioScenes)) {
-            audioScenes = scenes;
+        const normalizedRules = WindowRulesModel.normalizedRules(persistedValue(windowRules));
+        if (JSON.stringify(normalizedRules) !== JSON.stringify(windowRules)) {
+            windowRules = normalizedRules;
             changed = true;
         }
-        if (changed)
-            markDirty();
+        return changed;
     }
 
     Timer {
@@ -541,33 +871,58 @@ Singleton {
 
     FileView {
         id: configFile
-        path: Quickshell.statePath("settings.json")
+        path: root.stableSettingsPath
         watchChanges: true
         printErrors: false
         onAdapterUpdated: if (root.loaded)
             saveTimer.restart()
         onFileChanged: reloadTimer.restart()
         onLoaded: {
-            root.loaded = true;
+            root.loaded = false;
             try {
                 JSON.parse(text());
                 root.error = "";
-                root.validateLoadedData();
+                const changed = root.validateLoadedData();
+                root.loaded = true;
+                if (changed)
+                    root.markDirty();
             } catch (exception) {
+                root.loaded = true;
                 root.error = "Configuration JSON is invalid; defaults are active";
             }
         }
-        onLoadFailed: failure => {
-            root.loaded = true;
-            if (failure === FileViewError.FileNotFound)
+        onSaved: {
+            root.durableWriteSucceeded = true;
+            if (root.migratingLegacyConfig) {
+                root.migratingLegacyConfig = false;
                 root.error = "";
-            else
+                const changed = root.validateLoadedData();
+                root.loaded = true;
+                if (changed)
+                    root.markDirty();
+            }
+        }
+        onSaveFailed: {
+            root.durableWriteSucceeded = false;
+            root.error = "Configuration could not be saved.";
+            if (root.migratingLegacyConfig) {
+                root.migratingLegacyConfig = false;
+                root.loaded = true;
+            }
+        }
+        onLoadFailed: failure => {
+            if (failure === FileViewError.FileNotFound) {
+                root.awaitingLegacyConfig = true;
+                root.finishMissingConfig();
+            } else {
+                root.loaded = true;
                 root.error = "Configuration could not be loaded; defaults are active";
+            }
         }
 
         JsonAdapter {
             id: data
-            property int schemaVersion: 8
+            property int schemaVersion: 12
             property int revealDuration: 300
             property int resizeDuration: 520
             property int contentRevealDuration: 180
@@ -620,6 +975,36 @@ Singleton {
             property var audioDeviceAliases: ({})
             property var audioRoutePolicies: ({})
             property var audioScenes: []
+            property var audioSceneRules: []
+            property var audioAutomationRules: []
+            property string launcherCommandPrefix: ">"
+            property string launcherWebPrefix: "?b"
+            property string launcherWebSearchUrl: "https://www.google.com/search?q={query}"
+            property string windowFocusCuePresetId: "reveal"
+            property var windowFocusCueCustomPresets: []
+            property string windowFocusCueColor: ""
+            property string windowFocusCueScope: "window"
+            property real windowFocusCueSpotlightStrength: 0.42
+            property var workspaceContexts: []
+            property var windowRules: []
+            property bool privacyIndicatorEnabled: true
+            property bool performanceOverlayEnabled: false
+            property string performanceOverlayScreen: ""
+            property string performanceOverlayMode: "trends"
+            property string performanceOverlayTargetApp: ""
+            property real performanceOverlayPositionX: 0.04
+            property real performanceOverlayPositionY: 0.08
+            property bool performanceOverlayPositionLocked: false
+            property int performanceOverlayWidth: 316
+            property int performanceOverlayGraphHeight: 52
+            property bool performanceOverlayShowCpu: true
+            property bool performanceOverlayShowMemory: true
+            property bool performanceOverlayShowSystemReference: true
+            property bool performanceOverlayShowShellFps: false
+            property bool performanceOverlayShowFrameTime: false
+            property int performanceOverlaySampleIntervalMs: 2000
+            property bool performanceOverlayFadeWhenIdle: true
+            property int performanceOverlayIdleDelayMs: 5000
             property bool navidromeEnabled: false
             property bool navidromeRememberPassword: false
             property string navidromeUrl: ""
@@ -627,6 +1012,29 @@ Singleton {
             property var wallpaperDirectories: []
             property var editorHorizontalSplitWeights: [0.7 / 7.5, 6 / 7.5, 0.8 / 7.5]
             property var editorVerticalSplitWeights: [0.8, 0.2]
+        }
+    }
+
+    FileView {
+        id: legacyConfigFile
+        path: Quickshell.statePath("settings.json")
+        printErrors: false
+        onLoaded: {
+            const source = text();
+            try {
+                const parsed = JSON.parse(source);
+                root.legacyConfigValid = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
+                root.legacyConfigText = root.legacyConfigValid ? source : "";
+            } catch (exception) {
+                root.legacyConfigValid = false;
+                root.legacyConfigText = "";
+            }
+            root.legacyConfigResolved = true;
+            root.finishMissingConfig();
+        }
+        onLoadFailed: {
+            root.legacyConfigResolved = true;
+            root.finishMissingConfig();
         }
     }
 }
