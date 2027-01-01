@@ -1,4 +1,5 @@
 import QtQuick
+import "." as AudioComponents
 import QtQuick.Controls
 import QtQuick.Layouts
 import qs.components
@@ -169,7 +170,7 @@ Item {
                 elide: Text.ElideRight
             }
 
-            AudioPresetList {
+            AudioComponents.AudioPresetList {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 effects: root.effects

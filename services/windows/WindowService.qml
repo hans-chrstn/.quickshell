@@ -16,6 +16,7 @@ Singleton {
     property bool privacyConsumer: false
     property bool automationConsumer: false
     property bool performanceConsumer: false
+    property bool frameCaptureConsumer: false
     property int revision: 0
     property var cue: null
     property string pendingAddress: ""
@@ -26,7 +27,7 @@ Singleton {
         launcherConsumer = active;
         if (active)
             refresh();
-        else if (!privacyConsumer && !automationConsumer && !performanceConsumer)
+        else if (!privacyConsumer && !automationConsumer && !performanceConsumer && !frameCaptureConsumer)
             refreshTimer.stop();
     }
 
@@ -34,7 +35,7 @@ Singleton {
         privacyConsumer = active;
         if (active)
             refresh();
-        else if (!launcherConsumer && !automationConsumer && !performanceConsumer)
+        else if (!launcherConsumer && !automationConsumer && !performanceConsumer && !frameCaptureConsumer)
             refreshTimer.stop();
     }
 
@@ -42,7 +43,7 @@ Singleton {
         automationConsumer = active;
         if (active)
             refresh();
-        else if (!launcherConsumer && !privacyConsumer && !performanceConsumer)
+        else if (!launcherConsumer && !privacyConsumer && !performanceConsumer && !frameCaptureConsumer)
             refreshTimer.stop();
     }
 
@@ -50,7 +51,15 @@ Singleton {
         performanceConsumer = active;
         if (active)
             refresh();
-        else if (!launcherConsumer && !privacyConsumer && !automationConsumer)
+        else if (!launcherConsumer && !privacyConsumer && !automationConsumer && !frameCaptureConsumer)
+            refreshTimer.stop();
+    }
+
+    function setFrameCaptureConsumer(active) {
+        frameCaptureConsumer = active;
+        if (active)
+            refresh();
+        else if (!launcherConsumer && !privacyConsumer && !automationConsumer && !performanceConsumer)
             refreshTimer.stop();
     }
 
@@ -138,7 +147,7 @@ Singleton {
     Connections {
         target: Hyprland
         function onRawEvent() {
-            if (root.launcherConsumer || root.privacyConsumer || root.automationConsumer || root.performanceConsumer || root.pendingAddress || root.cue)
+            if (root.launcherConsumer || root.privacyConsumer || root.automationConsumer || root.performanceConsumer || root.frameCaptureConsumer || root.pendingAddress || root.cue)
                 refreshTimer.restart();
         }
         function onActiveToplevelChanged() {

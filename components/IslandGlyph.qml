@@ -55,11 +55,25 @@ Canvas {
             ctx.stroke();
         } else if (root.name === "refresh") {
             ctx.beginPath();
-            ctx.arc(8.5, 8.5, 5.1, -1.25, Math.PI * 1.44);
-            ctx.moveTo(11.7, 2.8);
-            ctx.lineTo(13.6, 4.1);
-            ctx.lineTo(14.1, 1.8);
+            ctx.arc(8.5, 8.5, 5.5, Math.PI, Math.PI * 2 - 0.55);
+            ctx.moveTo(13.7, 2.8);
+            ctx.lineTo(13.7, 6.3);
+            ctx.lineTo(10.2, 6.3);
+            ctx.moveTo(13.9, 8.7);
+            ctx.arc(8.5, 8.5, 5.5, 0.05, Math.PI - 0.55);
+            ctx.moveTo(3.3, 14.2);
+            ctx.lineTo(3.3, 10.7);
+            ctx.lineTo(6.8, 10.7);
             ctx.stroke();
+        } else if (root.name === "sleep") {
+            ctx.beginPath();
+            ctx.moveTo(10.7, 2.8);
+            ctx.bezierCurveTo(5.9, 1.5, 2.6, 5.1, 2.8, 9.0);
+            ctx.bezierCurveTo(3.0, 13.2, 6.6, 15.3, 10.6, 13.7);
+            ctx.bezierCurveTo(7.0, 12.4, 6.0, 9.3, 7.2, 6.4);
+            ctx.bezierCurveTo(7.8, 4.9, 8.9, 3.6, 10.7, 2.8);
+            ctx.closePath();
+            ctx.fill();
         } else if (root.name === "power") {
             ctx.beginPath();
             ctx.moveTo(8.5, 2.3);
@@ -67,6 +81,18 @@ Canvas {
             ctx.stroke();
             ctx.beginPath();
             ctx.arc(8.5, 8.5, 5.35, -0.78, Math.PI + 0.78);
+            ctx.stroke();
+        } else if (root.name === "logout") {
+            ctx.beginPath();
+            ctx.moveTo(7.0, 3.0);
+            ctx.lineTo(3.0, 3.0);
+            ctx.lineTo(3.0, 14.0);
+            ctx.lineTo(7.0, 14.0);
+            ctx.moveTo(6.5, 8.5);
+            ctx.lineTo(14.0, 8.5);
+            ctx.moveTo(10.8, 5.4);
+            ctx.lineTo(14.0, 8.5);
+            ctx.lineTo(10.8, 11.6);
             ctx.stroke();
         } else if (root.name === "camera") {
             ctx.beginPath();

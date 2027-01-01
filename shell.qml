@@ -66,7 +66,6 @@ ShellRoot {
         function onCloseAllRequested(reason) {
             LauncherService.close();
             SettingsService.close();
-            SessionService.close();
             ControlCenterService.close();
         }
     }
@@ -91,13 +90,6 @@ ShellRoot {
         name: "launcher"
         description: "Open the application launcher"
         onPressed: LauncherService.toggle()
-    }
-
-    GlobalShortcut {
-        appid: "new-shell"
-        name: "session"
-        description: "Open the session and power menu"
-        onPressed: SessionService.toggle()
     }
 
     GlobalShortcut {

@@ -206,15 +206,6 @@ IpcHandler {
     function privacyMoveToScreen(screenName: string): bool {
         return PrivacyActivityService.moveToScreen(screenName);
     }
-    function session(): void {
-        SessionService.toggle();
-    }
-    function sessionOpen(): void {
-        SessionService.open();
-    }
-    function sessionClose(): void {
-        SessionService.close();
-    }
     function sessionLockStatus(): string {
         return JsonFormat.stringify(SessionLockService.snapshot());
     }
@@ -343,9 +334,6 @@ IpcHandler {
     function lifecycleStatus(): string {
         return JsonFormat.stringify(LifecycleService.snapshot());
     }
-    function islandSizingStatus(): string {
-        return JsonFormat.stringify(IslandSizingService.snapshot());
-    }
     function islandZenStatus(): string {
         return JsonFormat.stringify(IslandPresentationService.snapshot());
     }
@@ -425,6 +413,15 @@ IpcHandler {
     }
     function performanceOverlayTarget(appId: string): bool {
         return PerformanceOverlayService.setTargetApp(appId);
+    }
+    function performanceOverlayLaunchTarget(): string {
+        const id = PerformanceOverlayService.targetAppId;
+        if (!id || id.startsWith("pid:"))
+            return "Select an application target first";
+        const entry = DesktopEntries.byId(id) || DesktopEntries.heuristicLookup(id);
+        if (PerformanceOverlayService.targetWindow)
+            return "Close the app before monitored launch";
+        return PerformanceOverlayService.startMonitoredApplication(entry);
     }
     function performanceOverlayMove(screenName: string, x: real, y: real): bool {
         return PerformanceOverlayService.setScreen(screenName) && PerformanceOverlayService.setPosition(x, y);
@@ -596,6 +593,18 @@ IpcHandler {
     }
     function controlCenterStatus(): string {
         return JsonFormat.stringify(ControlCenterService.snapshot());
+    }
+    function powerMenuStatus(): string {
+        return JsonFormat.stringify({
+            pendingActionId: PowerService.pendingActionId,
+            confirmationText: PowerService.confirmationText
+        });
+    }
+    function powerSelect(actionId: string): bool {
+        return ControlCenterService.currentItem === "power" && ControlCenterService.opened && PowerService.select(actionId);
+    }
+    function powerCancel(): void {
+        PowerService.cancel();
     }
     function trayStatus(): string {
         return JsonFormat.stringify(TrayService.snapshot());

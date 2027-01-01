@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import qs.components
 import qs.components.analytics
 import qs.components.scrolling
 import qs.core
@@ -40,19 +41,19 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
-                    text: root.metrics.available ? "Process usage" : "Metrics unavailable"
+                    text: root.metrics.available ? "Shell resources" : "Metrics unavailable"
                     color: root.metrics.available ? Theme.textPrimary : Theme.textSecondary
                     font.family: Design.fontText
                     font.pixelSize: Design.typeBody
                     font.weight: Font.DemiBold
                 }
 
-                Text {
-                    visible: root.metrics.sampling
-                    text: "Reading…"
-                    color: Theme.textSecondary
-                    font.family: Design.fontMono
-                    font.pixelSize: Design.typeData
+                ProgressGlyph {
+                    visible: !root.metrics.available && root.metrics.sampling
+                    running: visible
+                    Layout.preferredWidth: Design.space16
+                    Layout.preferredHeight: Design.space16
+                    accessibleName: "Reading shell resources"
                 }
             }
 

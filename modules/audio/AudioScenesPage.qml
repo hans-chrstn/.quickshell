@@ -8,6 +8,7 @@ import qs.services.audio
 import qs.services.settings
 import qs.services.controlcenter
 import qs.services.notifications
+import "." as AudioComponents
 import "../../services/audio/AudioScenePresentationModel.js" as AudioScenePresentationModel
 
 Item {
@@ -181,7 +182,7 @@ Item {
                 }
             }
 
-            AudioSceneList {
+            AudioComponents.AudioSceneList {
                 id: sceneList
 
                 Layout.fillWidth: true

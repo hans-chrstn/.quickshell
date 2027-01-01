@@ -33,8 +33,7 @@ TestCase {
 
     function test_cancelStopsWithoutCompletion() {
         controller.start(8, 200);
-        wait(30);
-        verify(controller.progress > 0);
+        tryVerify(() => controller.progress > 0, 150);
         controller.cancel();
         verify(!controller.running);
         compare(controller.progress, 1);

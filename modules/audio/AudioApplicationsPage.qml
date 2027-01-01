@@ -1,6 +1,7 @@
 import QtQuick
 import qs.core
 import qs.services.audio
+import "." as AudioComponents
 import "../../services/audio/AudioApplicationModel.js" as AudioApplicationModel
 
 Item {
@@ -52,7 +53,7 @@ Item {
             font.pixelSize: 11
         }
 
-        AudioApplicationList {
+        AudioComponents.AudioApplicationList {
             id: applicationList
 
             anchors.fill: parent
@@ -71,7 +72,7 @@ Item {
             }
         }
 
-        AudioApplicationDetail {
+        AudioComponents.AudioApplicationDetail {
             id: applicationDetail
             anchors.fill: parent
             visible: opacity > 0

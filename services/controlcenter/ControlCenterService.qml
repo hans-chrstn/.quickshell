@@ -84,6 +84,17 @@ Singleton {
             restorationSource: "SystemTray items"
         },
         {
+            id: "power",
+            glyph: "power",
+            name: "Power",
+            enabled: true,
+            preferredWidth: 430,
+            preferredHeight: 420,
+            pageSource: Qt.resolvedUrl("../../controlcenter/ControlCenterPowerPage.qml"),
+            restorationSource: "PowerService confirmation state",
+            deactivate: () => PowerService.cancel()
+        },
+        {
             id: "lock",
             glyph: "lock",
             name: "Lock",
@@ -104,6 +115,8 @@ Singleton {
                 close();
             return locked;
         }
+        if (item.id === "power" && currentItem !== "power")
+            PowerService.cancel();
         const previous = activeItem;
         switchingItem = true;
         if (item.activate && item.activate(screenName) === false) {

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import qs.components
 import qs.components.menus
 import qs.components.scrolling
@@ -13,7 +14,19 @@ import "../../services/windows/AppChoiceModel.js" as AppChoiceModel
 Item {
     id: root
 
-    readonly property var appChoices: AppChoiceModel.runningApps(WindowService.windows, 24)
+    readonly property var appChoices: AppChoiceModel.runningApps(WindowService.windows, 24, true)
+    property Item targetButtonRef: null
+
+    IpcHandler {
+        target: "performance-target"
+
+        function menu(): bool {
+            if (!root.targetButtonRef)
+                return false;
+            WindowService.refresh();
+            return targetMenu.openFor(root.targetButtonRef, 0, root.targetButtonRef.height + Design.space4);
+        }
+    }
 
     Component.onCompleted: WindowService.refresh()
 
@@ -36,21 +49,21 @@ Item {
 
             SettingSection {
                 Layout.fillWidth: true
-                heading: "Overlay"
+                heading: "Resource overlay"
                 sectionContent: ColumnLayout {
                     spacing: Design.space8
 
                     SettingToggle {
                         Layout.fillWidth: true
-                        title: "Show overlay"
-                        description: ""
+                        title: "Show resource overlay"
+                        description: "Drag to move. Click for controls."
                         checked: PerformanceOverlayService.enabled
                         onToggled: value => PerformanceOverlayService.setEnabled(value)
                     }
 
                     SettingChoiceRow {
                         Layout.fillWidth: true
-                        title: "View"
+                        title: "Overlay view"
                         choices: ["summary", "trends"]
                         value: PerformanceOverlayService.mode
                         choiceWidth: 84
@@ -83,7 +96,7 @@ Item {
 
                         Text {
                             Layout.fillWidth: true
-                            text: "Target"
+                            text: "Resources from"
                             color: Theme.textSecondary
                             font.family: Design.fontText
                             font.pixelSize: Design.typeBody
@@ -91,12 +104,15 @@ Item {
 
                         SettingDropdownButton {
                             id: targetButton
-                            label: PerformanceOverlayService.targetAppId || "System"
-                            icon: PerformanceOverlayService.targetAppId
+                            label: PerformanceOverlayService.targetName || "Whole system"
+                            icon: PerformanceOverlayService.targetWindow?.appId || ""
                             onClicked: {
                                 WindowService.refresh();
                                 targetMenu.openFor(targetButton, 0, targetButton.height + Design.space4);
                             }
+                            Component.onCompleted: root.targetButtonRef = targetButton
+                            Component.onDestruction: if (root.targetButtonRef === targetButton)
+                                root.targetButtonRef = null
                         }
                     }
                 }
@@ -104,16 +120,16 @@ Item {
 
             SettingSection {
                 Layout.fillWidth: true
-                heading: "Metrics"
+                heading: "Resource metrics"
                 sectionContent: ColumnLayout {
                     spacing: Design.space4
 
                     SettingToggle {
                         Layout.fillWidth: true
                         title: "CPU"
-                        description: ""
+                        description: "Share of total CPU capacity"
                         checked: PerformanceOverlayService.showCpu
-                        enabled: !checked || PerformanceOverlayService.metricRows.length > 1
+                        enabled: !checked || PerformanceOverlayService.showMemory
                         onToggled: value => PerformanceOverlayService.setMetricVisible("cpu", value)
                     }
 
@@ -122,25 +138,25 @@ Item {
                         title: "Memory"
                         description: ""
                         checked: PerformanceOverlayService.showMemory
-                        enabled: !checked || PerformanceOverlayService.metricRows.length > 1
+                        enabled: !checked || PerformanceOverlayService.showCpu
                         onToggled: value => PerformanceOverlayService.setMetricVisible("memory", value)
                     }
 
                     SettingToggle {
                         Layout.fillWidth: true
                         title: "Shell FPS"
-                        description: "Quickshell frames, not the selected app"
+                        description: "Shown when controls are open"
                         checked: PerformanceOverlayService.showShellFps
-                        enabled: !checked || PerformanceOverlayService.metricRows.length > 1
+                        enabled: !checked || PerformanceOverlayService.metricIds.length > 1
                         onToggled: value => PerformanceOverlayService.setMetricVisible("shell-fps", value)
                     }
 
                     SettingToggle {
                         Layout.fillWidth: true
                         title: "Shell frame time"
-                        description: "Quickshell render interval"
+                        description: "Shown when controls are open"
                         checked: PerformanceOverlayService.showFrameTime
-                        enabled: !checked || PerformanceOverlayService.metricRows.length > 1
+                        enabled: !checked || PerformanceOverlayService.metricIds.length > 1
                         onToggled: value => PerformanceOverlayService.setMetricVisible("frame-time", value)
                     }
 
@@ -176,7 +192,7 @@ Item {
                     SettingSlider {
                         Layout.fillWidth: true
                         visible: PerformanceOverlayService.mode === "trends"
-                        title: "Graph height"
+                        title: "Expanded graph height"
                         description: ""
                         value: PerformanceOverlayService.graphHeight
                         from: 40
@@ -241,35 +257,6 @@ Item {
                     }
                 }
             }
-
-            SettingSection {
-                Layout.fillWidth: true
-                heading: "Appearance"
-                sectionContent: ColumnLayout {
-                    spacing: Design.space8
-
-                    SettingToggle {
-                        Layout.fillWidth: true
-                        title: "Blend when idle"
-                        description: "Keep metrics visible while the glass recedes"
-                        checked: PerformanceOverlayService.fadeWhenIdle
-                        onToggled: value => PerformanceOverlayService.setFadeWhenIdle(value)
-                    }
-
-                    SettingSlider {
-                        Layout.fillWidth: true
-                        visible: PerformanceOverlayService.fadeWhenIdle
-                        title: "Idle delay"
-                        description: ""
-                        value: PerformanceOverlayService.idleDelayMs / 1000
-                        from: 2
-                        to: 15
-                        stepSize: 1
-                        unit: "s"
-                        onValueEdited: value => PerformanceOverlayService.setIdleDelay(value * 1000)
-                    }
-                }
-            }
         }
     }
 
@@ -290,7 +277,7 @@ Item {
         actions: [
             {
                 id: "",
-                label: "System",
+                label: "Whole system",
                 glyph: "monitor",
                 selected: !PerformanceOverlayService.targetAppId
             }
@@ -301,6 +288,8 @@ Item {
                     icon: app.icon,
                     selected: PerformanceOverlayService.targetAppId.toLowerCase() === app.id.toLowerCase()
                 })))
-        onActionTriggered: id => PerformanceOverlayService.setTargetApp(id)
+        onActionTriggered: id => {
+            PerformanceOverlayService.setTargetApp(id);
+        }
     }
 }

@@ -16,6 +16,7 @@ Singleton {
     readonly property color glassPanelCompact: "#b812141a"
     readonly property color glassPanelExpanded: "#c9101218"
     readonly property color glassPanelIdle: "#a60a0d14"
+    readonly property color performanceOverlayBackdropBase: "#0a0d14"
     readonly property color glassPanelInnerOpaque: "#101218"
     readonly property color glassPanelStroke: "#38ffffff"
     readonly property color glassPanelHighlight: "#48ffffff"

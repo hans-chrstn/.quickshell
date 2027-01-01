@@ -96,9 +96,16 @@ Singleton {
     property alias performanceOverlayShowSystemReference: data.performanceOverlayShowSystemReference
     property alias performanceOverlayShowShellFps: data.performanceOverlayShowShellFps
     property alias performanceOverlayShowFrameTime: data.performanceOverlayShowFrameTime
+    property alias performanceOverlayShowAppFps: data.performanceOverlayShowAppFps
+    property alias performanceOverlayShowPresentInterval: data.performanceOverlayShowPresentInterval
     property alias performanceOverlaySampleIntervalMs: data.performanceOverlaySampleIntervalMs
     property alias performanceOverlayFadeWhenIdle: data.performanceOverlayFadeWhenIdle
     property alias performanceOverlayIdleDelayMs: data.performanceOverlayIdleDelayMs
+    property alias performanceOverlayTextColor: data.performanceOverlayTextColor
+    property alias performanceOverlayTextScale: data.performanceOverlayTextScale
+    property alias performanceOverlayBackdropOpacity: data.performanceOverlayBackdropOpacity
+    property alias performanceOverlayTextOutline: data.performanceOverlayTextOutline
+    property alias performanceOverlayTextWeight: data.performanceOverlayTextWeight
     property alias navidromeEnabled: data.navidromeEnabled
     property alias navidromeRememberPassword: data.navidromeRememberPassword
     property alias navidromeUrl: data.navidromeUrl
@@ -414,6 +421,12 @@ Singleton {
             performanceOverlayShowFrameTime: {
                 type: "bool"
             },
+            performanceOverlayShowAppFps: {
+                type: "bool"
+            },
+            performanceOverlayShowPresentInterval: {
+                type: "bool"
+            },
             performanceOverlaySampleIntervalMs: {
                 type: "int",
                 minimum: 1000,
@@ -426,6 +439,27 @@ Singleton {
                 type: "int",
                 minimum: 2000,
                 maximum: 15000
+            },
+            performanceOverlayTextColor: {
+                type: "string",
+                maximumLength: 7
+            },
+            performanceOverlayTextScale: {
+                type: "real",
+                minimum: 0.8,
+                maximum: 1.6
+            },
+            performanceOverlayBackdropOpacity: {
+                type: "real",
+                minimum: 0,
+                maximum: 0.6
+            },
+            performanceOverlayTextOutline: {
+                type: "bool"
+            },
+            performanceOverlayTextWeight: {
+                type: "string",
+                maximumLength: 8
             }
         })
 
@@ -1002,9 +1036,16 @@ Singleton {
             property bool performanceOverlayShowSystemReference: true
             property bool performanceOverlayShowShellFps: false
             property bool performanceOverlayShowFrameTime: false
+            property bool performanceOverlayShowAppFps: true
+            property bool performanceOverlayShowPresentInterval: true
             property int performanceOverlaySampleIntervalMs: 2000
             property bool performanceOverlayFadeWhenIdle: true
             property int performanceOverlayIdleDelayMs: 5000
+            property string performanceOverlayTextColor: ""
+            property real performanceOverlayTextScale: 1
+            property real performanceOverlayBackdropOpacity: 0.14
+            property bool performanceOverlayTextOutline: true
+            property string performanceOverlayTextWeight: "bold"
             property bool navidromeEnabled: false
             property bool navidromeRememberPassword: false
             property string navidromeUrl: ""

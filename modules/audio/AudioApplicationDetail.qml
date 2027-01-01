@@ -1,4 +1,5 @@
 import QtQuick
+import "." as AudioComponents
 import QtQuick.Controls
 import QtQuick.Layouts
 import qs.components
@@ -257,7 +258,7 @@ Item {
                     }
                 }
 
-                AudioApplicationRouteList {
+                AudioComponents.AudioApplicationRouteList {
                     id: routeList
 
                     anchors.fill: parent

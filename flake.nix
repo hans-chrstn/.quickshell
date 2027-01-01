@@ -83,6 +83,23 @@
             ];
             dontWrapQtApps = true;
           };
+          frameMetricsPlugin = pkgs.stdenv.mkDerivation {
+            pname = "qs-framemetrics";
+            version = "0.1.0";
+            src = ./plugins/framemetrics;
+            nativeBuildInputs = [
+              pkgs.cmake
+              pkgs.ninja
+            ];
+            buildInputs = [
+              pkgs.qt6.qtbase
+              pkgs.qt6.qtdeclarative
+              pkgs.vulkan-headers
+              pkgs.vulkan-loader
+            ];
+            doCheck = true;
+            dontWrapQtApps = true;
+          };
           fileManagerPlugin = pkgs.stdenv.mkDerivation {
             pname = "qs-filemanager";
             version = "0.1.0";
@@ -176,6 +193,7 @@
           screen-picker = screenPicker;
           default-apps = defaultApps;
           filemanager = fileManagerPlugin;
+          frame-metrics = frameMetricsPlugin;
           config = pkgs.stdenv.mkDerivation {
             name = "quickshell-config";
             src = pkgs.lib.fileset.toSource {
@@ -208,6 +226,7 @@
               cachePlugin
               fileManagerPlugin
               displayPowerPlugin
+              frameMetricsPlugin
               defaultApps
             ];
             nativeBuildInputs = [ pkgs.makeWrapper ];
@@ -219,6 +238,7 @@
                   --prefix QML2_IMPORT_PATH : "${cachePlugin}/lib/qt-6/qml" \
                   --prefix QML2_IMPORT_PATH : "${fileManagerPlugin}/lib/qt-6/qml" \
                   --prefix QML2_IMPORT_PATH : "${displayPowerPlugin}/lib/qt-6/qml" \
+                  --prefix QML2_IMPORT_PATH : "${frameMetricsPlugin}/lib/qt-6/qml" \
                   --prefix QML2_IMPORT_PATH : "${kirigami}/lib/qt-6/qml" \
                   --prefix QT_PLUGIN_PATH : "${qtMultimedia}/lib/qt-6/plugins" \
                   --prefix QT_PLUGIN_PATH : "${qtImageFormats}/lib/qt-6/plugins" \
@@ -226,6 +246,10 @@
                   --prefix PATH : "${ffmpeg}/bin" \
                   --set QS_SECRET_TOOL_PATH "${pkgs.libsecret}/bin/secret-tool" \
                   --set QS_DEFAULT_APPS_PATH "${defaultApps}/bin/inspire-default-apps" \
+                  --set QS_FRAME_METRICS_AVAILABLE 1 \
+                  --set QS_FRAME_METRICS_TRACKER_AVAILABLE 1 \
+                  --set QS_FRAME_METRICS_LAYER_PATH "${frameMetricsPlugin}/lib/qs-frame" \
+                  --set QS_FRAME_METRICS_IMPLICIT_PATH "${frameMetricsPlugin}/lib/qs-frame-implicit" \
                   --set QS_BUSCTL_PATH "${pkgs.systemd}/bin/busctl" \
                   --prefix XDG_DATA_DIRS : "${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}" \
                   --set QS_LOG_FILE /dev/stderr \

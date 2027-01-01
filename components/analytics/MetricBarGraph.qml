@@ -6,6 +6,7 @@ ColumnLayout {
     id: root
 
     required property var metrics
+    property var metricKeys: []
     property real maximumValue: {
         let maximum = 0;
         for (let index = 0; index < metrics.length; ++index)
@@ -17,18 +18,33 @@ ColumnLayout {
     property int labelColumnWidth: 88
     spacing: Design.space12
 
+    function syncKeys() {
+        const next = metrics.map(metric => String(metric.label || ""));
+        if (next.length !== metricKeys.length || next.some((key, index) => key !== metricKeys[index]))
+            metricKeys = next;
+    }
+
+    function metricFor(key) {
+        return metrics.find(metric => String(metric.label || "") === key) || ({});
+    }
+
+    onMetricsChanged: syncKeys()
+    Component.onCompleted: syncKeys()
+
     Repeater {
-        model: root.metrics
+        model: root.metricKeys
 
         RowLayout {
-            required property var modelData
+            id: metricRow
+            required property string modelData
+            readonly property var metric: root.metricFor(modelData)
             Layout.fillWidth: true
             spacing: Design.space8
 
             Text {
                 Layout.preferredWidth: root.labelColumnWidth
                 Layout.minimumWidth: root.labelColumnWidth
-                text: modelData.label ?? ""
+                text: parent.modelData
                 color: Theme.textSecondary
                 font.family: Design.fontText
                 font.pixelSize: Design.typeData
@@ -41,10 +57,10 @@ ColumnLayout {
                 color: Theme.fillElevated
 
                 Rectangle {
-                    width: root.maximumValue > 0 ? parent.width * Math.max(0, Number(modelData.value ?? 0)) / root.maximumValue : 0
+                    width: root.maximumValue > 0 ? parent.width * Math.max(0, Number(metricRow.metric.value ?? 0)) / root.maximumValue : 0
                     height: parent.height
                     radius: height / 2
-                    color: modelData.color ?? Theme.accent
+                    color: metricRow.metric.color ?? Theme.accent
 
                     Behavior on width {
                         enabled: !Design.reducedMotion
@@ -59,7 +75,7 @@ ColumnLayout {
             Text {
                 Layout.preferredWidth: 56
                 horizontalAlignment: Text.AlignRight
-                text: Number(modelData.value ?? 0).toFixed(0) + root.unit
+                text: Number(metricRow.metric.value ?? 0).toFixed(0) + root.unit
                 color: Theme.textSecondary
                 font.family: Design.fontMono
                 font.pixelSize: Design.typeData

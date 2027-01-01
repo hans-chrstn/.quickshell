@@ -9,6 +9,7 @@ import qs.components.scrolling
 import qs.core
 import qs.services.audio
 import qs.services.notifications
+import "." as AudioComponents
 import "../../services/audio/AudioEffectsPresentationModel.js" as Presentation
 import "../../services/audio/EasyEffectsActionModel.js" as ActionModel
 import "../../services/audio/EasyEffectsChainModel.js" as ChainModel
@@ -551,7 +552,7 @@ Item {
                     onActivated: savePresetDialog.openWith("")
                 }
 
-                AudioPresetList {
+                AudioComponents.AudioPresetList {
                     id: presetList
                     anchors.top: presetModeBar.bottom
                     anchors.topMargin: Design.space8
@@ -571,7 +572,7 @@ Item {
                     onPresetRequested: (targetPipeline, preset) => root.requestPreset(targetPipeline, preset)
                 }
 
-                AudioAutoloadList {
+                AudioComponents.AudioAutoloadList {
                     anchors.top: presetModeBar.bottom
                     anchors.topMargin: Design.space8
                     anchors.left: parent.left
@@ -651,7 +652,7 @@ Item {
                         font.pixelSize: Design.typeCaption
                     }
 
-                    AudioEffectsOptionRow {
+                    AudioComponents.AudioEffectsOptionRow {
                         visible: root.pipeline === "output" && root.control.outputRouteSupported === true
                         Layout.fillWidth: true
                         Layout.preferredHeight: 48
@@ -712,7 +713,7 @@ Item {
                         color: Theme.separator
                     }
 
-                    AudioEffectsOptionRow {
+                    AudioComponents.AudioEffectsOptionRow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 48
                         title: "Microphone monitoring"
@@ -722,7 +723,7 @@ Item {
                         onToggled: enabled => root.requestSwitch("monitoring", enabled)
                     }
 
-                    AudioEffectsOptionRow {
+                    AudioComponents.AudioEffectsOptionRow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 48
                         title: "Share desktop audio"
@@ -1224,7 +1225,7 @@ Item {
                             }
                         }
 
-                        AudioEffectsOptionRow {
+                        AudioComponents.AudioEffectsOptionRow {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 44
                             visible: root.equalizerSelected && root.values.splitChannels !== undefined
@@ -1299,7 +1300,7 @@ Item {
                                 font.family: Design.fontText
                                 font.pixelSize: Design.typeCaption
                             }
-                            AudioEffectBandStrip {
+                            AudioComponents.AudioEffectBandStrip {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 164
                                 bandCount: root.availableBandCount
@@ -1379,7 +1380,7 @@ Item {
                                     rowSpacing: Design.space8
                                     Repeater {
                                         model: root.equalizerGlobalFields
-                                        AudioEffectParameterRow {
+                                        AudioComponents.AudioEffectParameterRow {
                                             required property var modelData
                                             width: (detailColumn.width - Design.space16) / 2
                                             field: modelData
@@ -1402,7 +1403,7 @@ Item {
                                     rowSpacing: Design.space8
                                     Repeater {
                                         model: root.fields
-                                        AudioEffectParameterRow {
+                                        AudioComponents.AudioEffectParameterRow {
                                             required property var modelData
                                             width: (detailColumn.width - Design.space16) / 2
                                             field: modelData

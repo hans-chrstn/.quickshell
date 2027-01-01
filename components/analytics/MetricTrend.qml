@@ -31,45 +31,14 @@ Item {
         font.weight: Font.DemiBold
     }
 
-    Canvas {
+    MetricSparkline {
         id: graph
+        visible: root.graphHeight > 0
         x: 0
         y: 32
         width: parent.width
         height: root.graphHeight
-        renderTarget: Canvas.Image
-
-        onPaint: {
-            const context = getContext("2d");
-            context.reset();
-            context.strokeStyle = Theme.separatorStrong;
-            context.lineWidth = 1;
-            context.beginPath();
-            context.moveTo(0, height - 1);
-            context.lineTo(width, height - 1);
-            context.stroke();
-            if (!root.samples || root.samples.length < 2)
-                return;
-            const maximum = Math.max(1, ...root.samples.map(value => Number(value) || 0));
-            context.strokeStyle = root.lineColor;
-            context.lineWidth = 2;
-            context.lineJoin = "round";
-            context.beginPath();
-            for (let index = 0; index < root.samples.length; ++index) {
-                const x = index * width / Math.max(1, root.samples.length - 1);
-                const y = height - 3 - Math.max(0, Number(root.samples[index]) || 0) / maximum * (height - 8);
-                if (index === 0)
-                    context.moveTo(x, y);
-                else
-                    context.lineTo(x, y);
-            }
-            context.stroke();
-        }
-
-        onWidthChanged: requestPaint()
+        samples: root.samples
+        lineColor: root.lineColor
     }
-
-    onSamplesChanged: graph.requestPaint()
-    onLineColorChanged: graph.requestPaint()
-    onGraphHeightChanged: graph.requestPaint()
 }

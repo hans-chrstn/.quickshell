@@ -1,0 +1,17 @@
+{
+  "file_format_version": "1.2.0",
+  "layer": {
+    "name": "VK_LAYER_INSPIRE_frame_metrics",
+    "type": "GLOBAL",
+    "library_path": "../qs-frame/libqs_frame_layer.so",
+    "api_version": "1.4.0",
+    "implementation_version": "1",
+    "description": "Inspire scoped Vulkan present interval metrics",
+    "enable_environment": {
+      "QS_FRAME_METRICS_ENABLED": "1"
+    },
+    "disable_environment": {
+      "QS_FRAME_METRICS_DISABLED": "1"
+    }
+  }
+}

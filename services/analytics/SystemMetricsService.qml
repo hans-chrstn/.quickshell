@@ -13,6 +13,7 @@ Singleton {
     property bool available: false
     property bool sampling: false
     property real cpuPercent: -1
+    property int logicalCpuCount: 1
     property real memoryUsedKiB: 0
     property real memoryTotalKiB: 0
     property var cpuHistory: []
@@ -63,6 +64,7 @@ Singleton {
             return;
         }
         cpuPercent = Model.cpuPercent(previousSample, next);
+        logicalCpuCount = next.logicalCpuCount;
         previousSample = next;
         memoryUsedKiB = next.memoryUsedKiB;
         memoryTotalKiB = next.memoryTotalKiB;

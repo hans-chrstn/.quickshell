@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.core
 import qs.services.audio
+import "." as AudioComponents
 
 Item {
     id: root
@@ -18,7 +19,7 @@ Item {
             anchors.margins: 14
             spacing: 0
 
-            AudioDeviceList {
+            AudioComponents.AudioDeviceList {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 role: root.showingInput ? "input-device" : "output-device"

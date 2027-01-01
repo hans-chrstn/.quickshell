@@ -11,6 +11,7 @@ Item {
     property string placeholder: ""
     property bool secret: false
     signal edited(string value)
+    signal textEdited(string value)
     signal submitted(string value)
 
     implicitHeight: 66
@@ -44,6 +45,7 @@ Item {
                 border.color: field.activeFocus ? Theme.accent : Theme.separator
             }
             onEditingFinished: root.edited(text)
+            onTextEdited: root.textEdited(text)
             onAccepted: root.submitted(text)
         }
     }
@@ -54,5 +56,9 @@ Item {
 
     function currentText() {
         return field.text;
+    }
+
+    function focusInput() {
+        field.forceActiveFocus();
     }
 }

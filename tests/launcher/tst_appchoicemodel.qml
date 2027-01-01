@@ -42,4 +42,20 @@ TestCase {
         ]);
         verify(refreshed === AppChoiceModel.runningApps(windows));
     }
+
+    function test_unidentifiedWindowCanBeSelectedOnlyByExplicitConsumers() {
+        const windows = [
+            {
+                appId: "",
+                title: "Vulkan test",
+                pid: 3105
+            }
+        ];
+        compare(AppChoiceModel.runningApps(windows).length, 0);
+        const choices = AppChoiceModel.runningApps(windows, 24, true);
+        compare(choices.length, 1);
+        compare(choices[0].id, "pid:3105");
+        compare(choices[0].name, "Vulkan test");
+        compare(choices[0].subtitle, "PID 3105");
+    }
 }

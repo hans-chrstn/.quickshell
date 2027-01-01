@@ -19,9 +19,14 @@ PanelWindow {
     required property var variantScreen
     property bool optionsOpen: false
     property bool idle: false
-    readonly property var appChoices: AppChoiceModel.runningApps(WindowService.windows, 16)
+    readonly property var appChoices: AppChoiceModel.runningApps(WindowService.windows, 16, true)
     readonly property bool targetingApp: PerformanceOverlayService.targetAppId.length > 0
     readonly property var targetProcess: PerformanceOverlayService.targetProcess
+    readonly property var idleMetricIds: {
+        const ids = PerformanceOverlayService.metricIds.filter(id => id === "cpu" || id === "memory" || id === "app-fps" || id === "present-interval");
+        return ids.length > 0 ? ids : ["cpu", "memory"];
+    }
+    readonly property color textOutlineColor: PerformanceOverlayService.textColor.r + PerformanceOverlayService.textColor.g + PerformanceOverlayService.textColor.b > 1.5 ? Theme.surfaceDepthEdge : Theme.textPrimary
 
     IpcHandler {
         target: "performance-overlay-" + root.variantScreen.name
@@ -83,13 +88,13 @@ PanelWindow {
         id: card
 
         width: Math.min(PerformanceOverlayService.widthPixels, root.width - Design.space16)
-        height: Math.min(root.height - Design.space16, body.implicitHeight + Design.space24)
+        height: Math.min(root.height - Design.space16, (root.optionsOpen ? body.implicitHeight : idleBody.implicitHeight) + Design.space24)
         x: Design.space8 + Math.max(0, root.width - width - Design.space16) * PerformanceOverlayService.positionX
-        y: Design.space8 + Math.max(0, root.height - height - Design.space16) * PerformanceOverlayService.positionY
+        y: Design.space8 + Math.min(Math.max(0, root.height - height - Design.space16), Math.max(0, root.height - idleBody.implicitHeight - Design.space24 - Design.space16) * PerformanceOverlayService.positionY)
         radius: Design.radiusGrouped
-        color: root.idle ? Theme.glassPanelIdle : Theme.glassPanelExpanded
+        color: root.optionsOpen ? Theme.glassPanelExpanded : Qt.rgba(Theme.performanceOverlayBackdropBase.r, Theme.performanceOverlayBackdropBase.g, Theme.performanceOverlayBackdropBase.b, root.idle ? PerformanceOverlayService.backdropOpacity : Math.min(0.9, PerformanceOverlayService.backdropOpacity + 0.5))
         border.width: 1
-        border.color: root.idle ? Theme.separatorQuiet : Theme.glassPanelStroke
+        border.color: root.idle ? Theme.interactionRest : Theme.glassPanelStroke
         clip: true
 
         HoverHandler {
@@ -113,26 +118,19 @@ PanelWindow {
         }
 
         Behavior on x {
-            enabled: !dragHandle.active && !Design.reducedMotion
+            enabled: !dragHandle.active && !compactDrag.active && !Design.reducedMotion
             NumberAnimation {
                 duration: Design.motionControlDuration
                 easing.type: Design.motionStandardEasing
             }
         }
         Behavior on y {
-            enabled: !dragHandle.active && !Design.reducedMotion
+            enabled: !dragHandle.active && !compactDrag.active && !Design.reducedMotion
             NumberAnimation {
                 duration: Design.motionControlDuration
                 easing.type: Design.motionStandardEasing
             }
         }
-        Behavior on height {
-            enabled: !resizeHandle.active && !Design.reducedMotion
-            SpatialSpring {
-                phase: "morph"
-            }
-        }
-
         TapHandler {
             acceptedButtons: Qt.RightButton
             onTapped: root.optionsOpen = !root.optionsOpen
@@ -140,6 +138,7 @@ PanelWindow {
 
         ColumnLayout {
             id: body
+            visible: root.optionsOpen
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
@@ -167,7 +166,7 @@ PanelWindow {
                         x: 30
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - x - Design.space4
-                        text: root.targetingApp ? PerformanceOverlayService.targetAppId : "Performance"
+                        text: root.targetingApp ? PerformanceOverlayService.targetName : "Resources"
                         color: Theme.textPrimary
                         font.family: Design.fontText
                         font.pixelSize: Design.typeBody
@@ -223,22 +222,22 @@ PanelWindow {
                 columnSpacing: Design.space12
 
                 Repeater {
-                    model: PerformanceOverlayService.metricRows
+                    model: PerformanceOverlayService.mode === "summary" ? PerformanceOverlayService.metricIds : []
 
                     ColumnLayout {
-                        required property var modelData
+                        required property string modelData
                         Layout.preferredWidth: Math.max(90, (card.width - Design.space24 - Design.space12) / 2)
                         spacing: Design.space2
 
                         Text {
-                            text: parent.modelData.label
+                            text: PerformanceOverlayService.metricLabel(parent.modelData)
                             color: Theme.textSecondary
                             font.family: Design.fontText
                             font.pixelSize: Design.typeLabel
                         }
 
                         Text {
-                            text: parent.modelData.value
+                            text: PerformanceOverlayService.metricValue(parent.modelData)
                             color: Theme.textPrimary
                             font.family: Design.fontMono
                             font.pixelSize: Design.typeTitle
@@ -255,17 +254,17 @@ PanelWindow {
                 spacing: Design.space4
 
                 Repeater {
-                    model: PerformanceOverlayService.metricRows
+                    model: PerformanceOverlayService.mode === "trends" ? PerformanceOverlayService.metricIds : []
 
                     MetricTrend {
-                        required property var modelData
+                        required property string modelData
                         Layout.fillWidth: true
                         Layout.preferredHeight: implicitHeight
-                        graphHeight: PerformanceOverlayService.graphHeight
-                        samples: modelData.samples
-                        label: modelData.label
-                        valueText: modelData.value
-                        lineColor: modelData.id === "memory" || modelData.id === "frame-time" ? Theme.textSecondary : Theme.accent
+                        graphHeight: valueText === "—" && samples.length === 0 ? 0 : PerformanceOverlayService.graphHeight
+                        samples: PerformanceOverlayService.metricSamples(modelData)
+                        label: PerformanceOverlayService.metricLabel(modelData)
+                        valueText: PerformanceOverlayService.metricValue(modelData)
+                        lineColor: modelData === "memory" || modelData === "frame-time" ? Theme.textSecondary : Theme.accent
                     }
                 }
             }
@@ -369,7 +368,7 @@ PanelWindow {
 
                     Text {
                         Layout.fillWidth: true
-                        text: "Target"
+                        text: "Resources from"
                         color: Theme.textSecondary
                         font.family: Design.fontText
                         font.pixelSize: Design.typeLabel
@@ -415,7 +414,7 @@ PanelWindow {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: "System"
+                                    text: "Whole system"
                                     color: Theme.textPrimary
                                     font.family: Design.fontText
                                     font.pixelSize: Design.typeBody
@@ -474,13 +473,90 @@ PanelWindow {
             }
         }
 
-        Item {
-            width: 24
-            height: 24
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
+        ColumnLayout {
+            id: idleBody
             visible: !root.optionsOpen
-            Accessible.name: "Drag to resize performance overlay"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: Design.space12
+            anchors.rightMargin: Design.space24
+            spacing: Math.round(Design.space4 * PerformanceOverlayService.textScale)
+
+            Repeater {
+                model: root.idleMetricIds
+
+                ColumnLayout {
+                    id: compactMetric
+                    required property string modelData
+                    Layout.fillWidth: true
+                    spacing: Design.space2
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Design.space8
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: PerformanceOverlayService.metricLabel(compactMetric.modelData)
+                            color: PerformanceOverlayService.textColor
+                            font.family: Design.fontText
+                            font.pixelSize: Math.round(Design.typeLabel * PerformanceOverlayService.textScale)
+                            style: PerformanceOverlayService.textOutline ? Text.Outline : Text.Normal
+                            styleColor: root.textOutlineColor
+                        }
+
+                        Text {
+                            text: PerformanceOverlayService.metricValue(compactMetric.modelData)
+                            color: PerformanceOverlayService.textColor
+                            font.family: Design.fontMono
+                            font.pixelSize: Math.round(Design.typeBody * PerformanceOverlayService.textScale)
+                            font.weight: PerformanceOverlayService.textBold ? Font.DemiBold : Font.Normal
+                            style: PerformanceOverlayService.textOutline ? Text.Outline : Text.Normal
+                            styleColor: root.textOutlineColor
+                        }
+                    }
+
+                    MetricSparkline {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 24
+                        visible: PerformanceOverlayService.mode === "trends"
+                        samples: PerformanceOverlayService.metricSamples(compactMetric.modelData)
+                        lineColor: compactMetric.modelData === "memory" || compactMetric.modelData === "present-interval" ? Theme.textSecondary : Theme.accent
+                        showBaseline: false
+                        relativeRange: true
+                    }
+                }
+            }
+
+            TapHandler {
+                acceptedButtons: Qt.LeftButton
+                onTapped: root.optionsOpen = true
+            }
+
+            DragHandler {
+                id: compactDrag
+                property real startingX: 0
+                property real startingY: 0
+                target: null
+                enabled: !PerformanceOverlayService.positionLocked
+                acceptedButtons: Qt.LeftButton
+                onActiveChanged: if (active) {
+                    startingX = PerformanceOverlayService.positionX;
+                    startingY = PerformanceOverlayService.positionY;
+                }
+                onTranslationChanged: if (active)
+                    PerformanceOverlayService.setPosition(startingX + translation.x / Math.max(1, root.width - card.width - Design.space16), startingY + translation.y / Math.max(1, root.height - card.height - Design.space16))
+            }
+        }
+
+        Item {
+            width: 20
+            height: 32
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            visible: cardHover.hovered && !root.optionsOpen
+            Accessible.name: "Drag to resize overlay width"
 
             Canvas {
                 anchors.fill: parent
@@ -490,11 +566,11 @@ PanelWindow {
                     context.strokeStyle = Theme.textTertiary;
                     context.lineWidth = 1.4;
                     context.lineCap = "round";
-                    for (let index = 0; index < 3; index++) {
+                    for (let index = 0; index < 2; index++) {
                         const offset = index * 4;
                         context.beginPath();
-                        context.moveTo(10 + offset, 20);
-                        context.lineTo(20, 10 + offset);
+                        context.moveTo(10 + offset, 11);
+                        context.lineTo(10 + offset, 21);
                         context.stroke();
                     }
                 }
@@ -503,18 +579,13 @@ PanelWindow {
             DragHandler {
                 id: resizeHandle
                 property real startingWidth: 0
-                property real startingGraphHeight: 0
                 target: null
                 acceptedButtons: Qt.LeftButton
                 onActiveChanged: if (active) {
                     startingWidth = PerformanceOverlayService.widthPixels;
-                    startingGraphHeight = PerformanceOverlayService.graphHeight;
                 }
-                onTranslationChanged: if (active) {
-                    PerformanceOverlayService.setWidth(startingWidth + translation.x);
-                    if (PerformanceOverlayService.mode === "trends")
-                        PerformanceOverlayService.setGraphHeight(startingGraphHeight + translation.y / Math.max(1, PerformanceOverlayService.metricRows.length));
-                }
+                onTranslationChanged: if (active)
+                    PerformanceOverlayService.setWidth(startingWidth + translation.x)
             }
         }
     }
